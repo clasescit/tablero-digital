@@ -2,7 +2,8 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+  <!-- Bloqueamos el zoom global del navegador para que la barra quede 100% FIJA, y manejamos zoom/pan de 2 dedos directamente sobre la hoja -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Cuaderno Digital A4 — Notas, Dibujo y Sincronización</title>
 
   <!-- Tailwind CSS -->
@@ -15,6 +16,9 @@
 
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest" crossorigin="anonymous"></script>
+
+  <!-- GunDB: Sincronización en tiempo real entre dispositivos (PC <-> Celular) sin claves -->
+  <script src="https://cdn.jsdelivr.net/npm/gun/gun.js" crossorigin="anonymous"></script>
 
   <!-- html2canvas y jsPDF para exportación exacta a PDF A4 multipágina -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" crossorigin="anonymous"></script>
@@ -32,19 +36,50 @@
       margin: 0;
       padding: 0;
       width: 100%;
-      min-height: 100vh;
-      touch-action: manipulation;
+      height: 100%;
+      overflow: hidden; /* Evita que la barra superior se mueva o haga bounce en celular */
+      touch-action: none;
       -webkit-tap-highlight-color: transparent;
+      user-select: none;
     }
 
-    /* Contenedor con escala/zoom ajustable en móvil y escritorio */
+    /* Barra superior SIEMPRE FIJA */
+    #fixedTopHeader {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 60;
+      touch-action: pan-x;
+    }
+
+    /* Área de trabajo fija debajo de la barra, con desplazamiento propio */
+    #viewportContainer {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      top: 96px; /* Se ajusta dinámicamente con JS según altura exacta de la barra */
+      overflow-y: auto;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x pan-y;
+    }
+
+    /* En modo dibujo/subrayar/borrar, el visor captura 2 dedos para zoom/pan sin moverse con 1 dedo */
+    #viewportContainer.draw-gesture-lock {
+      touch-action: none;
+    }
+
+    /* Contenedor con escala y desplazamiento (zoom/pan) de la hoja */
     #zoomStage {
       width: 100%;
+      min-height: 100%;
       display: flex;
       flex-direction: column;
       align-items: center;
-      transform-origin: top center;
-      transition: transform 0.15s ease-out;
+      transform-origin: 0 0;
+      will-change: transform;
     }
 
     /* Proporción exacta de hoja PDF A4 (210mm x 297mm -> 1 / 1.4142) */
@@ -71,14 +106,11 @@
       background-size: 100% 28px;
     }
 
-    /* Capas internas de la hoja A4 */
     .drawing-canvas {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
-      /* En modo texto/mover permite deslizar para hacer scroll en celular */
-      touch-action: pan-x pan-y pinch-zoom;
       z-index: 10;
     }
 
@@ -89,20 +121,17 @@
       height: 100%;
       z-index: 20;
       pointer-events: none;
-      touch-action: pan-x pan-y pinch-zoom;
     }
 
-    /* En modo Lápiz/Subrayar/Borrador: 1 dedo dibuja, 2 dedos hacen zoom/desplazamiento */
-    .mode-draw .text-layer {
-      pointer-events: none !important;
-    }
+    .mode-draw .text-layer,
     .mode-draw .text-box-item,
     .mode-draw .image-box-item {
       pointer-events: none !important;
     }
+
     .mode-draw .drawing-canvas {
       cursor: crosshair;
-      touch-action: pinch-zoom;
+      touch-action: none;
       z-index: 30;
     }
 
@@ -111,7 +140,6 @@
       cursor: text;
     }
 
-    /* Cuadro de imagen movible, redimensionable y rotable */
     .image-box-item {
       position: absolute;
       min-width: 64px;
@@ -156,7 +184,6 @@
       background-color: #eef2ff;
     }
 
-    /* Cuadro de texto movible y redimensionable */
     .text-box-item {
       position: absolute;
       min-width: 96px;
@@ -198,13 +225,11 @@
       pointer-events: none;
     }
 
-    /* En modo Mover, permitir arrastrar el cuadro completo con un toque */
     .mode-select .text-box-item {
       touch-action: none;
       cursor: move;
     }
 
-    /* Barra flotante táctil encima de cada cuadro seleccionado */
     .text-box-controls {
       position: absolute;
       top: -40px;
@@ -226,7 +251,6 @@
       display: flex;
     }
 
-    /* Manejador de redimensionamiento amplio para dedos en pantalla táctil */
     .resize-handle {
       position: absolute;
       right: -10px;
@@ -248,7 +272,6 @@
       display: block;
     }
 
-    /* Ocultar barras de scroll innecesarias en paletas horizontales móviles */
     .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
@@ -257,7 +280,6 @@
       scrollbar-width: none;
     }
 
-    /* Ocultar elementos UI durante la exportación PDF */
     .exporting-pdf .no-export {
       display: none !important;
     }
@@ -268,11 +290,11 @@
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body>
 
-  <!-- BARRA SUPERIOR FIJA -->
-  <header class="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
-    <div class="max-w-7xl mx-auto px-2 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+  <!-- BARRA SUPERIOR COMPLETAMENTE FIJA -->
+  <header id="fixedTopHeader" class="bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-2 sm:px-4 py-1.5 sm:py-2 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
 
       <!-- Marca / Estado -->
       <div class="flex items-center gap-2">
@@ -283,69 +305,68 @@
           <div class="flex items-center gap-1.5">
             <span class="font-bold text-slate-800 text-sm sm:text-base tracking-tight">Cuaderno A4</span>
             <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
-              Sesión temporal
+              Sesión 2h
             </span>
           </div>
           <p id="syncStatusLabel" class="text-[11px] text-slate-500 flex items-center gap-1">
             <span id="syncDot" class="w-2 h-2 rounded-full inline-block bg-amber-400 animate-pulse"></span>
-            <span id="syncText">Iniciando...</span>
+            <span id="syncText">Conectando...</span>
           </p>
         </div>
       </div>
 
-      <!-- PALETA CENTRAL DE HERRAMIENTAS (Adaptada a táctil) -->
+      <!-- PALETA CENTRAL DE HERRAMIENTAS: LÁPIZ JUSTO AL LADO DE MOVER -->
       <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80 order-3 sm:order-2 w-full sm:w-auto justify-between sm:justify-center overflow-x-auto no-scrollbar">
-        <button id="toolSelect" onclick="setTool('select')" class="tool-btn flex items-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all shrink-0" title="Seleccionar y mover elementos">
+        <button id="toolSelect" onclick="setTool('select')" class="tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all shrink-0" title="Seleccionar y mover elementos">
           <i data-lucide="mouse-pointer-2" class="w-4 h-4"></i>
           <span>Mover</span>
         </button>
 
-        <button id="toolText" onclick="setTool('text')" class="tool-btn flex items-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-indigo-600 shadow-sm shrink-0" title="Crear cuadro de texto">
-          <i data-lucide="type" class="w-4 h-4"></i>
-          <span>Texto</span>
-        </button>
-
-        <button id="toolImage" onclick="openImageModal()" class="tool-btn flex items-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-indigo-700 hover:bg-white/80 transition-all shrink-0" title="Insertar imagen">
-          <i data-lucide="image-plus" class="w-4 h-4 text-indigo-600"></i>
-          <span>Imagen</span>
-        </button>
-
-        <button id="toolPen" onclick="setTool('pen')" class="tool-btn flex items-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all shrink-0" title="Lápiz">
+        <button id="toolPen" onclick="setTool('pen')" class="tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all shrink-0" title="Lápiz (1 dedo escribe, 2 dedos mueven/zoom)">
           <i data-lucide="pen-tool" class="w-4 h-4"></i>
           <span>Lápiz</span>
         </button>
 
-        <button id="toolHighlighter" onclick="setTool('highlighter')" class="tool-btn flex items-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all shrink-0" title="Subrayador pastel">
+        <button id="toolText" onclick="setTool('text')" class="tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-indigo-600 shadow-sm shrink-0" title="Crear cuadro de texto">
+          <i data-lucide="type" class="w-4 h-4"></i>
+          <span>Texto</span>
+        </button>
+
+        <button id="toolImage" onclick="openImageModal()" class="tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-indigo-700 hover:bg-white/80 transition-all shrink-0" title="Insertar imagen">
+          <i data-lucide="image-plus" class="w-4 h-4 text-indigo-600"></i>
+          <span>Imagen</span>
+        </button>
+
+        <button id="toolHighlighter" onclick="setTool('highlighter')" class="tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all shrink-0" title="Subrayador pastel">
           <i data-lucide="highlighter" class="w-4 h-4"></i>
           <span>Subrayar</span>
         </button>
 
-        <button id="toolEraser" onclick="setTool('eraser')" class="tool-btn flex items-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all shrink-0" title="Borrar trazos">
+        <button id="toolEraser" onclick="setTool('eraser')" class="tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all shrink-0" title="Borrar trazos">
           <i data-lucide="eraser" class="w-4 h-4"></i>
           <span>Borrar</span>
         </button>
 
         <div class="h-5 w-[1px] bg-slate-300 mx-0.5 shrink-0"></div>
 
-        <button id="btnSheetStyle" onclick="cycleSheetPattern()" class="flex items-center gap-1 px-2 py-2 sm:py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-white/70 transition-all shrink-0" title="Cambiar fondo de hoja">
+        <button id="btnSheetStyle" onclick="cycleSheetPattern()" class="flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-white/70 transition-all shrink-0" title="Cambiar fondo de hoja">
           <i data-lucide="grid" class="w-4 h-4"></i>
         </button>
       </div>
 
       <!-- ACCIONES DERECHA: ZOOM + CÓDIGO + NUEVA HOJA + PDF -->
       <div class="flex items-center gap-1 sm:gap-2 order-2 sm:order-3">
-        <!-- Control de Zoom rápido para celular -->
         <div class="flex items-center bg-slate-100 border border-slate-200 rounded-xl p-0.5 text-xs">
-          <button onclick="changeZoom(-0.15)" class="p-1.5 hover:bg-white rounded-lg text-slate-700" title="Alejar hoja">
+          <button onclick="changeZoom(-0.2)" class="p-1.5 hover:bg-white rounded-lg text-slate-700" title="Alejar hoja">
             <i data-lucide="zoom-out" class="w-3.5 h-3.5"></i>
           </button>
-          <button onclick="resetZoom()" id="zoomLabel" class="px-1.5 font-mono text-[11px] font-semibold text-slate-700" title="Restablecer zoom">100%</button>
-          <button onclick="changeZoom(0.15)" class="p-1.5 hover:bg-white rounded-lg text-slate-700" title="Acercar hoja">
+          <button onclick="resetZoom()" id="zoomLabel" class="px-1.5 font-mono text-[11px] font-semibold text-slate-700" title="Restablecer zoom a 100%">100%</button>
+          <button onclick="changeZoom(0.2)" class="p-1.5 hover:bg-white rounded-lg text-slate-700" title="Acercar hoja">
             <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
           </button>
         </div>
 
-        <button onclick="openSyncModal()" class="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 border border-slate-200 text-xs font-semibold transition-all" title="Código de sala">
+        <button onclick="openSyncModal()" class="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 border border-slate-200 text-xs font-semibold transition-all" title="Código de sala para sincronizar">
           <i data-lucide="smartphone" class="w-3.5 h-3.5 text-indigo-600"></i>
           <span id="headerRoomCode" class="font-mono tracking-wider text-indigo-700 font-bold">------</span>
         </button>
@@ -363,26 +384,28 @@
       </div>
     </div>
 
-    <!-- SUB-BARRA CONTEXTUAL DE COLORES Y OPCIONES -->
+    <!-- SUB-BARRA CONTEXTUAL FIJA -->
     <div id="contextualBar" class="bg-slate-50 border-t border-slate-200/80 px-2 sm:px-3 py-1.5 flex items-center justify-start sm:justify-center gap-2.5 text-xs overflow-x-auto no-scrollbar"></div>
   </header>
 
-  <!-- CONTENEDOR ESCALABLE PARA ZOOM EN MÓVIL -->
-  <div id="zoomStage" class="flex-1 w-full">
-    <main id="notebookWorkspace" class="w-full max-w-4xl mx-auto px-2 sm:px-6 py-4 sm:py-8 flex flex-col items-center gap-6 sm:gap-8"></main>
-  </div>
+  <!-- VISOR INDEPENDIENTE DE LA HOJA (LA BARRA DE ARRIBA NO SE MUEVE NUNCA) -->
+  <div id="viewportContainer">
+    <div id="zoomStage">
+      <main id="notebookWorkspace" class="w-full max-w-4xl mx-auto px-2 sm:px-6 pt-4 sm:pt-8 pb-6 flex flex-col items-center gap-6 sm:gap-8"></main>
 
-  <!-- BOTÓN FLOTANTE INFERIOR "+" PARA AGREGAR NUEVA PÁGINA -->
-  <div class="w-full max-w-4xl mx-auto px-4 pb-12 flex flex-col items-center gap-3">
-    <button onclick="addNewPage()" class="group flex items-center gap-2.5 px-5 py-3 rounded-2xl bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border-2 border-dashed border-slate-300 hover:border-indigo-400 shadow-sm transition-all font-semibold text-sm">
-      <span class="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center group-hover:scale-110 transition-transform">
-        <i data-lucide="plus" class="w-4 h-4"></i>
-      </span>
-      <span>Agregar nueva página A4</span>
-    </button>
-    <p class="text-xs text-slate-400 text-center max-w-md">
-      Usa dos dedos para hacer zoom o desplazarte mientras dibujas. Exporta tu trabajo en <strong>PDF</strong> al terminar.
-    </p>
+      <!-- BOTÓN INFERIOR "+" PARA AGREGAR NUEVA PÁGINA -->
+      <div class="w-full max-w-4xl mx-auto px-4 pb-16 flex flex-col items-center gap-3 no-export">
+        <button onclick="addNewPage()" class="group flex items-center gap-2.5 px-5 py-3 rounded-2xl bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border-2 border-dashed border-slate-300 hover:border-indigo-400 shadow-sm transition-all font-semibold text-sm">
+          <span class="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center group-hover:scale-110 transition-transform">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+          </span>
+          <span>Agregar nueva página A4</span>
+        </button>
+        <p class="text-xs text-slate-400 text-center max-w-md">
+          En modo Lápiz: <strong>1 dedo</strong> escribe y <strong>2 dedos</strong> hacen zoom o mueven la hoja sin dejar puntos.
+        </p>
+      </div>
+    </div>
   </div>
 
   <!-- MODAL DE SINCRONIZACIÓN POR CÓDIGO -->
@@ -395,7 +418,7 @@
           </div>
           <div>
             <h2 class="text-base font-bold text-slate-800">Sincronizar Dispositivos</h2>
-            <p class="text-xs text-slate-500">Edita y descarga desde otro equipo</p>
+            <p class="text-xs text-slate-500">Conecta tu PC y celular en tiempo real</p>
           </div>
         </div>
         <button onclick="closeSyncModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
@@ -403,33 +426,41 @@
         </button>
       </div>
 
-      <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-5">
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-4">
         <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Tu código de cuaderno actual</label>
         <div class="flex items-center justify-between gap-2">
           <span id="modalRoomCodeDisplay" class="text-2xl font-mono font-bold tracking-widest text-indigo-600 select-all">------</span>
           <div class="flex items-center gap-1.5">
-            <button onclick="copyRoomCode()" class="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 text-xs font-semibold transition-all">
+            <button onclick="copyRoomCode()" class="flex items-center gap-1 px-2.5 py-2 rounded-lg bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 text-xs font-semibold transition-all">
               <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-              <span>Copiar</span>
+              <span>Código</span>
             </button>
-            <button onclick="createNewFreshRoom()" class="p-2 rounded-lg bg-white hover:bg-slate-100 text-slate-500 border border-slate-200 text-xs" title="Generar un cuaderno nuevo en blanco">
-              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <button onclick="copyRoomLink()" class="flex items-center gap-1 px-2.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-all" title="Copiar enlace listo para abrir en el celular">
+              <i data-lucide="link" class="w-3.5 h-3.5"></i>
+              <span>Enlace</span>
             </button>
           </div>
         </div>
+        <p class="text-[11px] text-slate-500 mt-2">
+          En el otro dispositivo abre esta web, pulsa el código arriba y escribe estas 6 letras/números (o abre el <strong>Enlace</strong> directo).
+        </p>
       </div>
 
-      <div>
-        <label for="joinCodeInput" class="block text-xs font-semibold text-slate-700 mb-1.5">¿Ya tienes un código en otro dispositivo?</label>
+      <div class="mb-4">
+        <label for="joinCodeInput" class="block text-xs font-semibold text-slate-700 mb-1.5">Entrar a un cuaderno abierto en otro equipo</label>
         <div class="flex gap-2">
           <input id="joinCodeInput" type="text" maxlength="8" placeholder="Ej: A7K9P2" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none font-mono uppercase text-sm font-bold tracking-widest text-slate-800">
           <button onclick="joinRoomByCode()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition-all">
-            Entrar
+            Conectar
           </button>
         </div>
       </div>
 
-      <div class="mt-5 pt-4 border-t border-slate-100 flex justify-end">
+      <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
+        <button onclick="createNewFreshRoom()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition-all">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          <span>Cerrar y crear hoja nueva</span>
+        </button>
         <button onclick="closeSyncModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
           Listo
         </button>
@@ -447,7 +478,7 @@
           </div>
           <div>
             <h2 class="text-base font-bold text-slate-800">Agregar Imagen al Cuaderno</h2>
-            <p class="text-xs text-slate-500">Se exporta en tu PDF A4</p>
+            <p class="text-xs text-slate-500">Se sincroniza en vivo y se exporta en tu PDF</p>
           </div>
         </div>
         <button onclick="closeImageModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
@@ -483,7 +514,7 @@
       <div class="bg-amber-50 border border-amber-200/80 rounded-xl p-3 text-[11px] text-amber-800 flex items-start gap-2">
         <i data-lucide="clipboard-paste" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
         <div>
-          <strong>En celular o PC:</strong> Puedes seleccionar una foto de tu galería arriba o pegar directamente desde el portapapeles.
+          <strong>En celular o PC:</strong> Selecciona una foto de tu galería arriba o pégala desde el portapapeles.
         </div>
       </div>
     </div>
@@ -493,20 +524,19 @@
   <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <!-- LÓGICA DE APLICACIÓN -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+  <script>
+    // =========================================================================
+    // 1. PERSISTENCIA TEMPORAL (2 HORAS) + SINCRONIZACIÓN REAL ENTRE DISPOSITIVOS
+    // =========================================================================
+    const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
+    const STORAGE_KEY = 'cuaderno_a4_ephemeral_session_v1';
 
-    const appId = typeof __app_id !== 'undefined' ? __app_id : 'cuaderno-a4-app';
-    let db = null;
-    let auth = null;
-    let currentUser = null;
-    let isCloudReady = false;
-    let unsubscribeRoom = null;
+    let gun = null;
+    let roomNode = null;
     let localChannel = null;
     let isRemoteUpdating = false;
     let syncSaveTimeout = null;
+    let lastAppliedTimestamp = 0;
 
     function generateRoomCode() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -524,6 +554,9 @@
       activePageId: initialPageId,
       sheetPattern: 'plain',
       zoomLevel: 1,
+      panX: 0,
+      panY: 0,
+      isTwoFingerGesturing: false,
       textColor: '#0f172a',
       textSize: 16,
       textBold: false,
@@ -564,76 +597,92 @@
       { name: 'Verde', value: '#bbf7d0' }
     ];
 
-    // Controles de Zoom para móvil y escritorio
-    window.changeZoom = function(delta) {
-      state.zoomLevel = Math.min(2.2, Math.max(0.7, +(state.zoomLevel + delta).toFixed(2)));
-      applyZoom();
-    };
-
-    window.resetZoom = function() {
-      state.zoomLevel = 1;
-      applyZoom();
-    };
-
-    function applyZoom() {
-      const stage = document.getElementById('zoomStage');
-      const label = document.getElementById('zoomLabel');
-      if (stage) {
-        stage.style.transform = state.zoomLevel === 1 ? '' : `scale(${state.zoomLevel})`;
-      }
-      if (label) {
-        label.textContent = Math.round(state.zoomLevel * 100) + '%';
+    // Ajustar el inicio del visor exactamente debajo de la barra fija
+    function syncViewportOffset() {
+      const header = document.getElementById('fixedTopHeader');
+      const viewport = document.getElementById('viewportContainer');
+      if (header && viewport) {
+        viewport.style.top = header.offsetHeight + 'px';
       }
     }
 
-    async function initFirebaseSync() {
-      const urlParams = new URLSearchParams(window.location.search);
-      const urlCode = urlParams.get('code');
-      if (urlCode && urlCode.trim().length >= 4) {
-        state.roomCode = urlCode.trim().toUpperCase();
-      }
-      updateRoomCodeUI();
-      setupLocalBroadcastChannel(state.roomCode);
+    window.addEventListener('resize', syncViewportOffset);
 
+    function saveEphemeralSnapshot() {
       try {
-        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
-          updateSyncStatus('local', 'Modo local • Sala ' + state.roomCode);
-          return;
-        }
-        const firebaseConfig = typeof __firebase_config === 'string'
-          ? JSON.parse(__firebase_config)
-          : __firebase_config;
+        const payload = {
+          roomCode: state.roomCode,
+          sheetPattern: state.sheetPattern,
+          pages: state.pages,
+          expiresAt: Date.now() + SESSION_TTL_MS
+        };
+        const raw = JSON.stringify(payload);
+        sessionStorage.setItem(STORAGE_KEY, raw);
+        localStorage.setItem(STORAGE_KEY, raw);
+      } catch (_) {}
+    }
 
-        if (!firebaseConfig || !firebaseConfig.apiKey) {
-          updateSyncStatus('local', 'Modo local • Sala ' + state.roomCode);
-          return;
+    function restoreEphemeralSnapshot(requestedUrlCode) {
+      try {
+        const raw = sessionStorage.getItem(STORAGE_KEY) || localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.expiresAt || Date.now() > parsed.expiresAt) {
+          sessionStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem(STORAGE_KEY);
+          return false;
         }
-
-        const app = initializeApp(firebaseConfig);
-        auth = getAuth(app);
-        db = getFirestore(app);
-
-        try {
-          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-            await signInWithCustomToken(auth, __initial_auth_token);
-          } else {
-            await signInAnonymously(auth);
-          }
-          currentUser = auth.currentUser;
-        } catch (authErr) {
-          console.warn('Autenticación en nube no disponible, usando modo local:', authErr?.code || authErr);
+        if (requestedUrlCode && parsed.roomCode !== requestedUrlCode) {
+          return false;
         }
-
-        isCloudReady = true;
-        const connected = await connectToRoom(state.roomCode, true);
-        if (!connected) {
-          isCloudReady = false;
-          updateSyncStatus('local', 'Modo local • Sala ' + state.roomCode);
+        if (parsed.roomCode && Array.isArray(parsed.pages) && parsed.pages.length > 0) {
+          state.roomCode = parsed.roomCode;
+          state.pages = parsed.pages;
+          state.activePageId = parsed.pages[0].id;
+          if (parsed.sheetPattern) state.sheetPattern = parsed.sheetPattern;
+          return true;
         }
-      } catch (err) {
-        isCloudReady = false;
-        updateSyncStatus('local', 'Modo local • Sala ' + state.roomCode);
+      } catch (_) {}
+      return false;
+    }
+
+    function updateUrlWithCode(code) {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set('code', code);
+        window.history.replaceState({}, '', url.toString());
+      } catch (_) {}
+    }
+
+    function initRealtimeSync() {
+      const urlParams = new URLSearchParams(window.location.search);
+      const urlCode = (urlParams.get('code') || '').trim().toUpperCase();
+
+      const restored = restoreEphemeralSnapshot(urlCode.length >= 4 ? urlCode : null);
+      if (!restored && urlCode.length >= 4) {
+        state.roomCode = urlCode;
       }
+
+      updateRoomCodeUI();
+      updateUrlWithCode(state.roomCode);
+      saveEphemeralSnapshot();
+
+      if (window.Gun) {
+        try {
+          gun = Gun({
+            peers: [
+              'https://gun-manhattan.herokuapp.com/gun',
+              'https://peer.wallie.io/gun',
+              'https://gundb-relay-mlccl.ondigitalocean.app/gun'
+            ],
+            localStorage: false
+          });
+        } catch (err) {
+          console.warn('Error iniciando GunDB:', err);
+        }
+      }
+
+      connectToRoom(state.roomCode, !urlCode || restored);
     }
 
     function setupLocalBroadcastChannel(code) {
@@ -651,20 +700,135 @@
             localChannel.postMessage({
               type: 'SYNC_STATE',
               pagesJson: JSON.stringify(state.pages),
-              sheetPattern: state.sheetPattern
+              sheetPattern: state.sheetPattern,
+              updatedAt: Date.now()
             });
             return;
           }
-          if (data.type === 'SYNC_STATE' && JSON.stringify(state.pages) !== data.pagesJson) {
-            isRemoteUpdating = true;
-            state.pages = JSON.parse(data.pagesJson);
-            if (data.sheetPattern) state.sheetPattern = data.sheetPattern;
-            renderAllPages();
-            isRemoteUpdating = false;
+          if (data.type === 'SYNC_STATE') {
+            applyIncomingRoomState(data.pagesJson, data.sheetPattern, data.updatedAt || Date.now());
           }
         };
         localChannel.postMessage({ type: 'REQUEST_STATE' });
       } catch (_) {}
+    }
+
+    function applyIncomingRoomState(pagesJson, sheetPattern, updatedAt) {
+      if (!pagesJson) return;
+      if (updatedAt && updatedAt <= lastAppliedTimestamp) return;
+      const currentJson = JSON.stringify(state.pages);
+      if (currentJson === pagesJson && (!sheetPattern || sheetPattern === state.sheetPattern)) {
+        return;
+      }
+
+      try {
+        const incomingPages = JSON.parse(pagesJson);
+        if (!Array.isArray(incomingPages) || incomingPages.length === 0) return;
+
+        isRemoteUpdating = true;
+        if (updatedAt) lastAppliedTimestamp = updatedAt;
+        state.pages = incomingPages;
+        if (sheetPattern) state.sheetPattern = sheetPattern;
+        if (!state.pages.some(p => p.id === state.activePageId)) {
+          state.activePageId = state.pages[0].id;
+        }
+        renderAllPages();
+        saveEphemeralSnapshot();
+        isRemoteUpdating = false;
+        updateSyncStatus('connected', 'En vivo • Sala ' + state.roomCode);
+      } catch (err) {
+        isRemoteUpdating = false;
+      }
+    }
+
+    function connectToRoom(code, pushInitialIfNotEmpty = false) {
+      const cleanCode = code.trim().toUpperCase();
+      if (!cleanCode) return false;
+
+      state.roomCode = cleanCode;
+      lastAppliedTimestamp = 0;
+      updateRoomCodeUI();
+      updateUrlWithCode(cleanCode);
+      setupLocalBroadcastChannel(cleanCode);
+
+      if (roomNode) {
+        try { roomNode.off(); } catch (_) {}
+        roomNode = null;
+      }
+
+      if (!gun) {
+        updateSyncStatus('local', 'Local • Sala ' + cleanCode);
+        saveEphemeralSnapshot();
+        return true;
+      }
+
+      updateSyncStatus('syncing', 'Conectando sala ' + cleanCode + '...');
+      const roomKey = 'clasescit-cuaderno-a4-v2-' + cleanCode;
+      roomNode = gun.get(roomKey);
+
+      roomNode.on((data) => {
+        if (!data || !data.pagesJson) return;
+        applyIncomingRoomState(data.pagesJson, data.sheetPattern, data.updatedAt || Date.now());
+      });
+
+      roomNode.once((data) => {
+        if (data && data.pagesJson) {
+          applyIncomingRoomState(data.pagesJson, data.sheetPattern, data.updatedAt || Date.now());
+          updateSyncStatus('connected', 'En vivo • Sala ' + cleanCode);
+        } else if (pushInitialIfNotEmpty) {
+          pushStateToCloud();
+          updateSyncStatus('connected', 'En vivo • Sala ' + cleanCode);
+        } else {
+          updateSyncStatus('connected', 'En vivo • Sala ' + cleanCode);
+        }
+      });
+
+      saveEphemeralSnapshot();
+      return true;
+    }
+
+    function scheduleCloudSync() {
+      saveEphemeralSnapshot();
+      if (isRemoteUpdating) return;
+
+      const pagesJson = JSON.stringify(state.pages);
+      const now = Date.now();
+      lastAppliedTimestamp = now;
+
+      if (localChannel) {
+        try {
+          localChannel.postMessage({
+            type: 'SYNC_STATE',
+            pagesJson,
+            sheetPattern: state.sheetPattern,
+            updatedAt: now
+          });
+        } catch (_) {}
+      }
+
+      if (!roomNode) return;
+      updateSyncStatus('syncing', 'Sincronizando...');
+      clearTimeout(syncSaveTimeout);
+      syncSaveTimeout = setTimeout(() => {
+        pushStateToCloud(pagesJson, now);
+      }, 180);
+    }
+
+    function pushStateToCloud(precomputedJson = null, timestamp = null) {
+      if (!roomNode) return;
+      try {
+        const pagesJson = precomputedJson || JSON.stringify(state.pages);
+        const updatedAt = timestamp || Date.now();
+        lastAppliedTimestamp = updatedAt;
+        roomNode.put({
+          pagesJson,
+          sheetPattern: state.sheetPattern,
+          updatedAt
+        });
+        updateSyncStatus('connected', 'En vivo • Sala ' + state.roomCode);
+      } catch (_) {
+        updateSyncStatus('local', 'Guardado local • Sala ' + state.roomCode);
+      }
     }
 
     function updateSyncStatus(status, text) {
@@ -685,113 +849,152 @@
       document.getElementById('modalRoomCodeDisplay').textContent = state.roomCode;
     }
 
-    async function connectToRoom(code, createIfMissing = false) {
-      const cleanCode = code.trim().toUpperCase();
-      if (!cleanCode) return false;
+    // =========================================================================
+    // 2. VISOR INDEPENDIENTE: ZOOM Y DESPLAZAMIENTO CON 2 DEDOS (BARRA FIJA)
+    // =========================================================================
+    function clampPan() {
+      const viewport = document.getElementById('viewportContainer');
+      const stage = document.getElementById('zoomStage');
+      if (!viewport || !stage) return;
 
-      setupLocalBroadcastChannel(cleanCode);
+      const vw = viewport.clientWidth;
+      const vh = viewport.clientHeight;
+      const scaledW = stage.offsetWidth * state.zoomLevel;
+      const scaledH = stage.offsetHeight * state.zoomLevel;
 
-      if (!db || !isCloudReady) {
-        state.roomCode = cleanCode;
-        updateRoomCodeUI();
-        updateSyncStatus('local', 'Modo local • Sala ' + cleanCode);
-        return true;
+      if (scaledW <= vw) {
+        state.panX = (vw - scaledW) / 2;
+      } else {
+        const minX = vw - scaledW;
+        state.panX = Math.min(0, Math.max(minX, state.panX));
       }
 
-      if (unsubscribeRoom) {
-        unsubscribeRoom();
-        unsubscribeRoom = null;
+      if (scaledH <= vh) {
+        state.panY = 0;
+      } else {
+        const minY = vh - scaledH;
+        state.panY = Math.min(0, Math.max(minY, state.panY));
       }
+    }
 
-      updateSyncStatus('syncing', 'Conectando sala ' + cleanCode + '...');
-      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'notebooks', cleanCode);
+    function applyZoomAndPan() {
+      const stage = document.getElementById('zoomStage');
+      const label = document.getElementById('zoomLabel');
+      clampPan();
 
-      try {
-        const snap = await getDoc(roomRef);
-        if (!snap.exists()) {
-          if (createIfMissing) {
-            await pushStateToCloud(cleanCode);
-          } else {
-            showToast('No se encontró ningún cuaderno activo con el código ' + cleanCode, 'error');
-            updateSyncStatus('connected', 'Sala ' + state.roomCode + ' activa');
-            return false;
-          }
+      if (stage) {
+        if (state.zoomLevel === 1 && state.panX === 0 && state.panY === 0) {
+          stage.style.transform = '';
+        } else {
+          stage.style.transform = `translate3d(${state.panX}px, ${state.panY}px, 0) scale(${state.zoomLevel})`;
         }
-
-        state.roomCode = cleanCode;
-        updateRoomCodeUI();
-
-        unsubscribeRoom = onSnapshot(roomRef, (docSnap) => {
-          if (!docSnap.exists()) return;
-          const data = docSnap.data();
-          if (!data || !data.pagesJson) return;
-
-          try {
-            const incomingPages = JSON.parse(data.pagesJson);
-            const currentJson = JSON.stringify(state.pages);
-            if (currentJson !== data.pagesJson) {
-              isRemoteUpdating = true;
-              state.pages = incomingPages;
-              if (data.sheetPattern) state.sheetPattern = data.sheetPattern;
-              renderAllPages();
-              isRemoteUpdating = false;
-            }
-            updateSyncStatus('connected', 'Sincronizado • Sala ' + state.roomCode);
-          } catch (parseErr) {
-            console.warn('Error al leer páginas remotas:', parseErr);
-          }
-        }, () => {
-          isCloudReady = false;
-          updateSyncStatus('local', 'Modo local • Sala ' + state.roomCode);
-        });
-
-        return true;
-      } catch (err) {
-        isCloudReady = false;
-        state.roomCode = cleanCode;
-        updateRoomCodeUI();
-        updateSyncStatus('local', 'Modo local • Sala ' + cleanCode);
-        return createIfMissing;
+      }
+      if (label) {
+        label.textContent = Math.round(state.zoomLevel * 100) + '%';
       }
     }
 
-    function scheduleCloudSync() {
-      if (isRemoteUpdating) return;
+    window.changeZoom = function(delta) {
+      const viewport = document.getElementById('viewportContainer');
+      const prevZoom = state.zoomLevel;
+      const nextZoom = Math.min(3.0, Math.max(0.75, +(prevZoom + delta).toFixed(2)));
+      if (nextZoom === prevZoom) return;
 
-      if (localChannel) {
-        try {
-          localChannel.postMessage({
-            type: 'SYNC_STATE',
-            pagesJson: JSON.stringify(state.pages),
-            sheetPattern: state.sheetPattern
-          });
-        } catch (_) {}
+      if (viewport) {
+        const cx = viewport.clientWidth / 2;
+        const cy = viewport.clientHeight / 3;
+        const ratio = nextZoom / prevZoom;
+        state.panX = cx - (cx - state.panX) * ratio;
+        state.panY = cy - (cy - state.panY) * ratio;
+      }
+      state.zoomLevel = nextZoom;
+      applyZoomAndPan();
+    };
+
+    window.resetZoom = function() {
+      state.zoomLevel = 1;
+      state.panX = 0;
+      state.panY = 0;
+      applyZoomAndPan();
+    };
+
+    // Gestos de 2 dedos sobre el visor para hacer pinch-to-zoom y mover (pan) libremente
+    function initTwoFingerViewportGestures() {
+      const viewport = document.getElementById('viewportContainer');
+      if (!viewport) return;
+
+      let pinchStartDist = 0;
+      let pinchStartZoom = 1;
+      let pinchStartPanX = 0;
+      let pinchStartPanY = 0;
+      let pinchMidStartX = 0;
+      let pinchMidStartY = 0;
+
+      function getTouchDistance(t1, t2) {
+        return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
       }
 
-      if (!db || !isCloudReady) return;
-      updateSyncStatus('syncing', 'Sincronizando...');
-      clearTimeout(syncSaveTimeout);
-      syncSaveTimeout = setTimeout(() => {
-        pushStateToCloud(state.roomCode);
-      }, 220);
-    }
-
-    async function pushStateToCloud(code) {
-      if (!db || !isCloudReady) return;
-      try {
-        const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'notebooks', code);
-        await setDoc(roomRef, {
-          pagesJson: JSON.stringify(state.pages),
-          sheetPattern: state.sheetPattern,
-          updatedAt: Date.now()
-        });
-        updateSyncStatus('connected', 'Sincronizado • Sala ' + code);
-      } catch (_) {
-        isCloudReady = false;
-        updateSyncStatus('local', 'Modo local • Sala ' + code);
+      function getTouchMidpoint(t1, t2) {
+        const rect = viewport.getBoundingClientRect();
+        return {
+          x: (t1.clientX + t2.clientX) / 2 - rect.left,
+          y: (t1.clientY + t2.clientY) / 2 - rect.top
+        };
       }
+
+      viewport.addEventListener('touchstart', (e) => {
+        if (e.touches.length >= 2) {
+          e.preventDefault();
+          state.isTwoFingerGesturing = true;
+          const t1 = e.touches[0];
+          const t2 = e.touches[1];
+          pinchStartDist = Math.max(10, getTouchDistance(t1, t2));
+          pinchStartZoom = state.zoomLevel;
+          pinchStartPanX = state.panX;
+          pinchStartPanY = state.panY;
+          const mid = getTouchMidpoint(t1, t2);
+          pinchMidStartX = mid.x;
+          pinchMidStartY = mid.y;
+        }
+      }, { passive: false });
+
+      viewport.addEventListener('touchmove', (e) => {
+        if (e.touches.length >= 2) {
+          e.preventDefault();
+          state.isTwoFingerGesturing = true;
+          const t1 = e.touches[0];
+          const t2 = e.touches[1];
+          const currDist = getTouchDistance(t1, t2);
+          const mid = getTouchMidpoint(t1, t2);
+
+          const scaleFactor = currDist / pinchStartDist;
+          const nextZoom = Math.min(3.0, Math.max(0.75, pinchStartZoom * scaleFactor));
+          const ratio = nextZoom / pinchStartZoom;
+
+          // Anclar el zoom en el punto medio entre los 2 dedos + permitir arrastrar con los 2 dedos
+          state.zoomLevel = nextZoom;
+          state.panX = mid.x - (pinchMidStartX - pinchStartPanX) * ratio;
+          state.panY = mid.y - (pinchMidStartY - pinchStartPanY) * ratio;
+          applyZoomAndPan();
+        }
+      }, { passive: false });
+
+      viewport.addEventListener('touchend', (e) => {
+        if (e.touches.length === 0) {
+          setTimeout(() => {
+            state.isTwoFingerGesturing = false;
+          }, 80);
+        }
+      });
+
+      viewport.addEventListener('touchcancel', () => {
+        state.isTwoFingerGesturing = false;
+      });
     }
 
+    // =========================================================================
+    // 3. HERRAMIENTAS Y BARRA CONTEXTUAL
+    // =========================================================================
     window.setTool = function(tool) {
       state.activeTool = tool;
       if (tool !== 'select' && tool !== 'text') {
@@ -801,8 +1004,8 @@
 
       const map = {
         select: 'toolSelect',
-        text: 'toolText',
         pen: 'toolPen',
+        text: 'toolText',
         highlighter: 'toolHighlighter',
         eraser: 'toolEraser'
       };
@@ -811,15 +1014,21 @@
         const btn = document.getElementById(btnId);
         if (!btn) return;
         if (key === tool) {
-          btn.className = 'tool-btn flex items-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-indigo-600 shadow-sm shrink-0';
+          btn.className = 'tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-indigo-600 shadow-sm shrink-0';
         } else {
-          btn.className = 'tool-btn flex items-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all shrink-0';
+          btn.className = 'tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all shrink-0';
         }
       });
 
+      const isDrawMode = (tool === 'pen' || tool === 'highlighter' || tool === 'eraser');
+      const viewport = document.getElementById('viewportContainer');
+      if (viewport) {
+        viewport.classList.toggle('draw-gesture-lock', isDrawMode);
+      }
+
       document.querySelectorAll('.a4-sheet').forEach(sheet => {
         sheet.classList.remove('mode-draw', 'mode-text', 'mode-select');
-        if (tool === 'pen' || tool === 'highlighter' || tool === 'eraser') {
+        if (isDrawMode) {
           sheet.classList.add('mode-draw');
         } else if (tool === 'text') {
           sheet.classList.add('mode-text');
@@ -830,6 +1039,7 @@
 
       renderContextualBar();
       refreshSelectionVisuals();
+      syncViewportOffset();
     };
 
     function renderContextualBar() {
@@ -841,7 +1051,7 @@
           <div class="flex items-center gap-1.5 shrink-0">
             ${TEXT_COLORS.map(c => `
               <button onclick="setTextColor('${c.value}')"
-                class="flex items-center gap-1 px-2.5 py-1.5 sm:py-1 rounded-full border text-xs font-medium transition-all ${state.textColor === c.value ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-300 bg-white text-slate-700'}">
+                class="flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs font-medium transition-all ${state.textColor === c.value ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-300 bg-white text-slate-700'}">
                 <span class="w-3.5 h-3.5 rounded-full border border-slate-300" style="background-color:${c.value}"></span>
                 <span>${c.name}</span>
               </button>
@@ -854,7 +1064,6 @@
             <button onclick="changeTextSize(2)" class="px-2.5 py-1 rounded bg-white border border-slate-300 font-bold" title="Aumentar tamaño">A+</button>
             <button onclick="toggleTextBold()" class="px-2.5 py-1 rounded border font-bold ${state.textBold ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-300'}" title="Negrita">B</button>
           </div>
-          <span class="text-slate-400 hidden md:inline ml-1 shrink-0">• Toca cualquier parte de la hoja para escribir</span>
         `;
       } else if (state.activeTool === 'pen') {
         bar.innerHTML = `
@@ -862,7 +1071,7 @@
           <div class="flex items-center gap-2 shrink-0">
             ${PEN_COLORS.map(c => `
               <button onclick="setPenColor('${c.value}')"
-                class="w-7 h-7 rounded-full flex items-center justify-center transition-transform ${state.penColor === c.value ? 'scale-110 ring-2 ring-indigo-500 ring-offset-1' : 'opacity-85'}"
+                class="w-6 h-6 rounded-full flex items-center justify-center transition-transform ${state.penColor === c.value ? 'scale-110 ring-2 ring-indigo-500 ring-offset-1' : 'opacity-85'}"
                 style="background-color:${c.value}; border: 1px solid #cbd5e1;" title="${c.name}">
               </button>
             `).join('')}
@@ -871,18 +1080,19 @@
           <div class="flex items-center gap-1.5 shrink-0">
             ${[1.5, 2.5, 4.5, 7].map(w => `
               <button onclick="setPenWidth(${w})"
-                class="w-8 h-8 rounded-lg flex items-center justify-center border ${state.penWidth === w ? 'border-indigo-600 bg-indigo-50' : 'border-slate-200 bg-white'}">
+                class="w-7 h-7 rounded-lg flex items-center justify-center border ${state.penWidth === w ? 'border-indigo-600 bg-indigo-50' : 'border-slate-200 bg-white'}">
                 <span class="rounded-full bg-slate-800 block" style="width:${w + 2}px; height:${w + 2}px;"></span>
               </button>
             `).join('')}
           </div>
+          <span class="text-[11px] text-slate-400 hidden sm:inline ml-1 shrink-0">• 1 dedo escribe, 2 dedos mueven/zoom</span>
         `;
       } else if (state.activeTool === 'highlighter') {
         bar.innerHTML = `
           <div class="flex items-center gap-1.5 shrink-0">
             ${HIGHLIGHTER_COLORS.map(c => `
               <button onclick="setHighlighterColor('${c.value}')"
-                class="flex items-center gap-1 px-2.5 py-1.5 rounded-full border text-xs font-medium transition-all ${state.highlighterColor === c.value ? 'border-indigo-600 ring-1 ring-indigo-400 font-semibold text-slate-900' : 'border-slate-300 text-slate-700'}"
+                class="flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs font-medium transition-all ${state.highlighterColor === c.value ? 'border-indigo-600 ring-1 ring-indigo-400 font-semibold text-slate-900' : 'border-slate-300 text-slate-700'}"
                 style="background-color:${c.value};">
                 <span>${c.name}</span>
               </button>
@@ -890,23 +1100,23 @@
           </div>
           <div class="h-4 w-[1px] bg-slate-300 shrink-0"></div>
           <div class="flex items-center gap-1 shrink-0">
-            <button onclick="setHighlighterWidth(14)" class="px-2.5 py-1 rounded border text-xs ${state.highlighterWidth === 14 ? 'border-indigo-600 bg-indigo-50 font-semibold' : 'border-slate-200 bg-white'}">Fino</button>
-            <button onclick="setHighlighterWidth(22)" class="px-2.5 py-1 rounded border text-xs ${state.highlighterWidth === 22 ? 'border-indigo-600 bg-indigo-50 font-semibold' : 'border-slate-200 bg-white'}">Normal</button>
-            <button onclick="setHighlighterWidth(32)" class="px-2.5 py-1 rounded border text-xs ${state.highlighterWidth === 32 ? 'border-indigo-600 bg-indigo-50 font-semibold' : 'border-slate-200 bg-white'}">Ancho</button>
+            <button onclick="setHighlighterWidth(14)" class="px-2 py-1 rounded border text-xs ${state.highlighterWidth === 14 ? 'border-indigo-600 bg-indigo-50 font-semibold' : 'border-slate-200 bg-white'}">Fino</button>
+            <button onclick="setHighlighterWidth(22)" class="px-2 py-1 rounded border text-xs ${state.highlighterWidth === 22 ? 'border-indigo-600 bg-indigo-50 font-semibold' : 'border-slate-200 bg-white'}">Normal</button>
+            <button onclick="setHighlighterWidth(32)" class="px-2 py-1 rounded border text-xs ${state.highlighterWidth === 32 ? 'border-indigo-600 bg-indigo-50 font-semibold' : 'border-slate-200 bg-white'}">Ancho</button>
           </div>
         `;
       } else if (state.activeTool === 'eraser') {
         bar.innerHTML = `
           <span class="text-slate-600 flex items-center gap-1.5 shrink-0">
             <i data-lucide="eraser" class="w-4 h-4 text-rose-500"></i>
-            Desliza el dedo sobre cualquier trazo para borrarlo.
+            Desliza 1 dedo sobre cualquier trazo para borrarlo (2 dedos mueven la hoja).
           </span>
         `;
       } else {
         bar.innerHTML = `
           <span class="text-slate-500 flex items-center gap-1.5 shrink-0">
             <i data-lucide="hand" class="w-3.5 h-3.5 text-indigo-500"></i>
-            Toca y arrastra cualquier texto o imagen para moverlo, o usa los botones <strong>+ / -</strong> para hacer zoom.
+            Toca y arrastra cualquier texto o imagen para moverlo, o pellizca con 2 dedos para hacer zoom.
           </span>
         `;
       }
@@ -916,25 +1126,19 @@
 
     window.setTextColor = function(color) {
       state.textColor = color;
-      if (state.selectedTextId) {
-        updateSelectedTextBox({ color });
-      }
+      if (state.selectedTextId) updateSelectedTextBox({ color });
       renderContextualBar();
     };
 
     window.changeTextSize = function(delta) {
       state.textSize = Math.min(48, Math.max(10, state.textSize + delta));
-      if (state.selectedTextId) {
-        updateSelectedTextBox({ fontSize: state.textSize });
-      }
+      if (state.selectedTextId) updateSelectedTextBox({ fontSize: state.textSize });
       renderContextualBar();
     };
 
     window.toggleTextBold = function() {
       state.textBold = !state.textBold;
-      if (state.selectedTextId) {
-        updateSelectedTextBox({ bold: state.textBold });
-      }
+      if (state.selectedTextId) updateSelectedTextBox({ bold: state.textBold });
       renderContextualBar();
     };
 
@@ -980,6 +1184,9 @@
       }
     }
 
+    // =========================================================================
+    // 4. GESTIÓN DE PÁGINAS A4
+    // =========================================================================
     window.addNewPage = function() {
       const newPage = {
         id: 'page-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
@@ -1125,6 +1332,9 @@
       if (window.lucide) window.lucide.createIcons();
     }
 
+    // =========================================================================
+    // 5. CUADROS DE TEXTO E IMÁGENES
+    // =========================================================================
     function setupTextLayerEvents(pageId, textLayer) {
       let downX = 0;
       let downY = 0;
@@ -1142,11 +1352,10 @@
         }
       });
 
-      // Usar pointerup con tolerancia de movimiento para no crear cuadros accidentales al hacer scroll en celular
       textLayer.addEventListener('pointerup', (e) => {
-        if (e.target !== textLayer || state.activeTool !== 'text') return;
+        if (e.target !== textLayer || state.activeTool !== 'text' || state.isTwoFingerGesturing) return;
         const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
-        if (dist > 10) return; // Fue un deslizamiento de pantalla (scroll), no un toque
+        if (dist > 10) return;
 
         const rect = textLayer.getBoundingClientRect();
         const xPct = Math.min(0.68, Math.max(0.03, (e.clientX - rect.left) / rect.width));
@@ -1186,6 +1395,7 @@
       if (!page || !textLayer) return;
 
       if (!Array.isArray(page.images)) page.images = [];
+      if (!Array.isArray(page.textBoxes)) page.textBoxes = [];
       textLayer.innerHTML = '';
 
       page.images.forEach(imgObj => {
@@ -1286,7 +1496,7 @@
       page.textBoxes.forEach(box => {
         const item = document.createElement('div');
         const isSelected = state.selectedTextId === box.id;
-        const isWhite = box.color.toLowerCase() === '#ffffff';
+        const isWhite = (box.color || '').toLowerCase() === '#ffffff';
 
         item.className = `text-box-item ${isSelected ? 'selected' : ''} ${isWhite ? 'text-box-white-bg' : ''}`;
         item.dataset.boxId = box.id;
@@ -1334,7 +1544,6 @@
             refreshSelectionVisuals();
             renderContextualBar();
           }
-          // En modo Mover, arrastrar directamente desde cualquier parte del cuadro con el dedo
           if (state.activeTool === 'select' && !e.target.closest('.text-box-controls') && !e.target.classList.contains('resize-handle')) {
             e.preventDefault();
             startDragBox(e, box, item, textLayer);
@@ -1499,9 +1708,17 @@
       window.addEventListener('pointercancel', onUp);
     }
 
+    // =========================================================================
+    // 6. LÁPIZ ANTI-PUNTOS ACCIDENTALES, SUAVIZADO Y SUBRAYADOR PASTEL
+    // =========================================================================
     function setupCanvasDrawing(pageId, canvas) {
       let isDrawing = false;
+      let isPendingConfirm = false; // Espera 45ms antes de confirmar trazo para descartar toques de 2 dedos
+      let pendingTimer = null;
+      let pendingPoints = [];
       let currentStroke = null;
+      let lastScreenX = 0;
+      let lastScreenY = 0;
       const activePointers = new Set();
 
       function resizeCanvasBuffer() {
@@ -1524,47 +1741,95 @@
         };
       }
 
-      canvas.addEventListener('pointerdown', (e) => {
-        activePointers.add(e.pointerId);
+      function cancelUnconfirmedOrActiveStroke() {
+        clearTimeout(pendingTimer);
+        pendingTimer = null;
+        isPendingConfirm = false;
+        pendingPoints = [];
 
-        // Si toca con 2 dedos (pellizco para zoom o scroll), cancelar dibujo para dejar hacer zoom libremente
-        if (activePointers.size > 1) {
-          isDrawing = false;
-          currentStroke = null;
+        if (isDrawing && currentStroke) {
+          // Si ya se había empezado a dibujar hace pocos milisegundos y se puso el 2do dedo, borrar el punto accidental
+          const page = state.pages.find(p => p.id === pageId);
+          if (page && Array.isArray(page.strokes) && currentStroke.points.length <= 4) {
+            page.strokes = page.strokes.filter(s => s !== currentStroke);
+            redrawPageCanvas(pageId);
+          }
+        }
+        isDrawing = false;
+        currentStroke = null;
+      }
+
+      function commitStrokeStart() {
+        if (!isPendingConfirm || activePointers.size > 1 || state.isTwoFingerGesturing) {
+          cancelUnconfirmedOrActiveStroke();
           return;
         }
-
-        if (state.activeTool !== 'pen' && state.activeTool !== 'highlighter' && state.activeTool !== 'eraser') {
-          return;
-        }
-        e.preventDefault();
+        isPendingConfirm = false;
         isDrawing = true;
-
-        const pt = getNormalizedPoint(e);
-
-        if (state.activeTool === 'eraser') {
-          eraseStrokesNear(pageId, pt);
-          return;
-        }
 
         const isHighlighter = state.activeTool === 'highlighter';
         currentStroke = {
           type: isHighlighter ? 'highlighter' : 'pen',
           color: isHighlighter ? state.highlighterColor : state.penColor,
           widthRatio: (isHighlighter ? state.highlighterWidth : state.penWidth) / 794,
-          points: [pt]
+          points: [...pendingPoints]
         };
+        pendingPoints = [];
 
         const page = state.pages.find(p => p.id === pageId);
         if (page) {
+          if (!Array.isArray(page.strokes)) page.strokes = [];
           page.strokes.push(currentStroke);
           redrawPageCanvas(pageId);
         }
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        activePointers.add(e.pointerId);
+
+        // Si hay 2 o más dedos (zoom o desplazamiento), cancelar de inmediato cualquier trazo
+        if (activePointers.size > 1 || state.isTwoFingerGesturing) {
+          cancelUnconfirmedOrActiveStroke();
+          return;
+        }
+
+        if (state.activeTool !== 'pen' && state.activeTool !== 'highlighter' && state.activeTool !== 'eraser') {
+          return;
+        }
+
+        e.preventDefault();
+        lastScreenX = e.clientX;
+        lastScreenY = e.clientY;
+        const pt = getNormalizedPoint(e);
+
+        if (state.activeTool === 'eraser') {
+          isDrawing = true;
+          eraseStrokesNear(pageId, pt);
+          return;
+        }
+
+        // Retardo inteligente de 45ms: evita escribir puntos sueltos al apoyar 2 dedos para hacer zoom
+        isPendingConfirm = true;
+        pendingPoints = [pt];
+        clearTimeout(pendingTimer);
+        pendingTimer = setTimeout(commitStrokeStart, 45);
       });
 
       canvas.addEventListener('pointermove', (e) => {
-        if (!isDrawing || activePointers.size > 1) return;
+        if (activePointers.size > 1 || state.isTwoFingerGesturing) {
+          cancelUnconfirmedOrActiveStroke();
+          return;
+        }
+
+        if (!isDrawing && !isPendingConfirm) return;
         e.preventDefault();
+
+        // Filtro de sensibilidad: ignorar micro-movimientos menores a 1.8px
+        const moveDist = Math.hypot(e.clientX - lastScreenX, e.clientY - lastScreenY);
+        if (moveDist < 1.8) return;
+        lastScreenX = e.clientX;
+        lastScreenY = e.clientY;
+
         const pt = getNormalizedPoint(e);
 
         if (state.activeTool === 'eraser') {
@@ -1572,7 +1837,16 @@
           return;
         }
 
-        if (currentStroke) {
+        if (isPendingConfirm) {
+          pendingPoints.push(pt);
+          // Si ya desplazó el dedo claramente (> 5px), confirmar el trazo al instante
+          if (pendingPoints.length >= 3) {
+            commitStrokeStart();
+          }
+          return;
+        }
+
+        if (isDrawing && currentStroke) {
           currentStroke.points.push(pt);
           redrawPageCanvas(pageId);
         }
@@ -1582,6 +1856,13 @@
         if (e && e.pointerId !== undefined) {
           activePointers.delete(e.pointerId);
         }
+
+        // Si levantó el dedo en menos de 45ms sin moverlo (un toque accidental al querer hacer zoom), no dibujar punto
+        if (isPendingConfirm) {
+          cancelUnconfirmedOrActiveStroke();
+          return;
+        }
+
         if (!isDrawing) return;
         isDrawing = false;
         currentStroke = null;
@@ -1594,7 +1875,7 @@
 
     function eraseStrokesNear(pageId, pt) {
       const page = state.pages.find(p => p.id === pageId);
-      if (!page || page.strokes.length === 0) return;
+      if (!page || !Array.isArray(page.strokes) || page.strokes.length === 0) return;
 
       const threshold = 0.028;
       const initialLen = page.strokes.length;
@@ -1623,9 +1904,10 @@
       if (w === 0 || h === 0) return;
 
       ctx.clearRect(0, 0, w, h);
+      const strokes = Array.isArray(page.strokes) ? page.strokes : [];
 
-      const highlighters = page.strokes.filter(s => s.type === 'highlighter');
-      const pens = page.strokes.filter(s => s.type !== 'highlighter');
+      const highlighters = strokes.filter(s => s.type === 'highlighter');
+      const pens = strokes.filter(s => s.type !== 'highlighter');
 
       [...highlighters, ...pens].forEach(stroke => {
         if (!stroke.points || stroke.points.length === 0) return;
@@ -1645,31 +1927,43 @@
         }
 
         ctx.beginPath();
-        const p0 = stroke.points[0];
-        ctx.moveTo(p0.x * w, p0.y * h);
+        const pts = stroke.points;
+        ctx.moveTo(pts[0].x * w, pts[0].y * h);
 
-        if (stroke.points.length === 1) {
-          ctx.lineTo(p0.x * w + 0.1, p0.y * h + 0.1);
+        if (pts.length === 1) {
+          ctx.lineTo(pts[0].x * w + 0.1, pts[0].y * h + 0.1);
+        } else if (pts.length === 2) {
+          ctx.lineTo(pts[1].x * w, pts[1].y * h);
         } else {
-          for (let i = 1; i < stroke.points.length; i++) {
-            const p = stroke.points[i];
-            ctx.lineTo(p.x * w, p.y * h);
+          // Curvas cuadráticas suaves para escritura natural en pantalla táctil
+          for (let i = 1; i < pts.length - 1; i++) {
+            const xc = ((pts[i].x + pts[i + 1].x) / 2) * w;
+            const yc = ((pts[i].y + pts[i + 1].y) / 2) * h;
+            ctx.quadraticCurveTo(pts[i].x * w, pts[i].y * h, xc, yc);
           }
+          const last = pts[pts.length - 1];
+          ctx.lineTo(last.x * w, last.y * h);
         }
         ctx.stroke();
         ctx.restore();
       });
     }
 
+    // =========================================================================
+    // 7. EXPORTACIÓN A PDF A4 MULTIPÁGINA
+    // =========================================================================
     window.exportNotebookToPDF = async function() {
       const btn = document.getElementById('btnExportPdf');
       const originalHtml = btn.innerHTML;
       const prevZoom = state.zoomLevel;
+      const prevPanX = state.panX;
+      const prevPanY = state.panY;
 
       try {
-        // Restablecer zoom temporalmente a 100% para captura A4 nítida
         state.zoomLevel = 1;
-        applyZoom();
+        state.panX = 0;
+        state.panY = 0;
+        applyZoomAndPan();
 
         state.selectedTextId = null;
         state.selectedImageId = null;
@@ -1714,13 +2008,18 @@
       } finally {
         document.body.classList.remove('exporting-pdf');
         state.zoomLevel = prevZoom;
-        applyZoom();
+        state.panX = prevPanX;
+        state.panY = prevPanY;
+        applyZoomAndPan();
         btn.disabled = false;
         btn.innerHTML = originalHtml;
         if (window.lucide) window.lucide.createIcons();
       }
     };
 
+    // =========================================================================
+    // 8. GESTIÓN DE IMÁGENES
+    // =========================================================================
     window.openImageModal = function() {
       const modal = document.getElementById('imageModal');
       const select = document.getElementById('imageTargetPageSelect');
@@ -1739,7 +2038,7 @@
       modal.classList.remove('flex');
     };
 
-    function compressImageToDataUrl(sourceImgOrUrl, maxDim = 1100, quality = 0.84) {
+    function compressImageToDataUrl(sourceImgOrUrl, maxDim = 900, quality = 0.8) {
       return new Promise((resolve, reject) => {
         const img = new Image();
         img.crossOrigin = 'anonymous';
@@ -1935,6 +2234,9 @@
       }
     });
 
+    // =========================================================================
+    // 9. MODAL DE SINCRONIZACIÓN POR CÓDIGO / ENLACE
+    // =========================================================================
     window.openSyncModal = function() {
       const modal = document.getElementById('syncModal');
       modal.classList.remove('hidden');
@@ -1948,44 +2250,67 @@
       modal.classList.remove('flex');
     };
 
-    window.copyRoomCode = function() {
-      const code = state.roomCode;
+    function copyTextToClipboard(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+      } else {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
       const tempInput = document.createElement('input');
-      tempInput.value = code;
+      tempInput.value = text;
       document.body.appendChild(tempInput);
       tempInput.select();
       document.execCommand('copy');
       document.body.removeChild(tempInput);
-      showToast('Código ' + code + ' copiado');
+      showToast(successMsg);
+    }
+
+    window.copyRoomCode = function() {
+      copyTextToClipboard(state.roomCode, 'Código ' + state.roomCode + ' copiado');
     };
 
-    window.joinRoomByCode = async function() {
+    window.copyRoomLink = function() {
+      const url = new URL(window.location.href);
+      url.searchParams.set('code', state.roomCode);
+      copyTextToClipboard(url.toString(), 'Enlace copiado: ábrelo en tu celular o PC');
+    };
+
+    window.joinRoomByCode = function() {
       const input = document.getElementById('joinCodeInput');
       const code = (input.value || '').trim().toUpperCase();
       if (code.length < 4) {
         showToast('Ingresa un código válido de 6 caracteres', 'error');
         return;
       }
-      const ok = await connectToRoom(code, false);
-      if (ok) {
-        closeSyncModal();
-        showToast('Conectado al cuaderno ' + code);
-      }
+      connectToRoom(code, false);
+      closeSyncModal();
+      showToast('Conectado al cuaderno ' + code);
     };
 
-    window.createNewFreshRoom = async function() {
+    window.createNewFreshRoom = function() {
+      try {
+        sessionStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (_) {}
+
       const newCode = generateRoomCode();
+      const freshPageId = 'page-' + Date.now();
       state.roomCode = newCode;
+      state.activePageId = freshPageId;
       state.pages = [{
-        id: 'page-' + Date.now(),
+        id: freshPageId,
         textBoxes: [],
         images: [],
         strokes: []
       }];
+      resetZoom();
       renderAllPages();
-      updateRoomCodeUI();
-      await connectToRoom(newCode, true);
-      showToast('Nuevo cuaderno: ' + newCode);
+      connectToRoom(newCode, true);
+      closeSyncModal();
+      showToast('Nuevo cuaderno limpio: ' + newCode);
     };
 
     function showToast(message, type = 'info') {
@@ -2004,10 +2329,11 @@
     }
 
     function initApp() {
-      updateRoomCodeUI();
+      initRealtimeSync();
+      initTwoFingerViewportGestures();
       renderAllPages();
       setTool('text');
-      initFirebaseSync();
+      syncViewportOffset();
     }
 
     if (document.readyState === 'loading') {
