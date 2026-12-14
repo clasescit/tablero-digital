@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
   <title>Cuaderno Digital A4 — Notas, Dibujo y Sincronización</title>
 
   <!-- Tailwind CSS -->
@@ -26,13 +26,25 @@
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     }
 
-    body {
+    html, body {
       background-color: #eef1f5;
       color: #1e293b;
       margin: 0;
       padding: 0;
-      overflow-x: hidden;
+      width: 100%;
+      min-height: 100vh;
+      touch-action: manipulation;
       -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Contenedor con escala/zoom ajustable en móvil y escritorio */
+    #zoomStage {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform-origin: top center;
+      transition: transform 0.15s ease-out;
     }
 
     /* Proporción exacta de hoja PDF A4 (210mm x 297mm -> 1 / 1.4142) */
@@ -49,7 +61,6 @@
       transition: box-shadow 0.2s ease;
     }
 
-    /* Patrón sutil de cuadrícula/puntos opcional para estilo cuaderno */
     .sheet-pattern-dots {
       background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
       background-size: 24px 24px;
@@ -66,7 +77,8 @@
       inset: 0;
       width: 100%;
       height: 100%;
-      touch-action: none;
+      /* En modo texto/mover permite deslizar para hacer scroll en celular */
+      touch-action: pan-x pan-y pinch-zoom;
       z-index: 10;
     }
 
@@ -77,9 +89,10 @@
       height: 100%;
       z-index: 20;
       pointer-events: none;
+      touch-action: pan-x pan-y pinch-zoom;
     }
 
-    /* Cuando la herramienta activa es Lápiz, Subrayador o Borrador, los trazos pasan directo al canvas */
+    /* En modo Lápiz/Subrayar/Borrador: 1 dedo dibuja, 2 dedos hacen zoom/desplazamiento */
     .mode-draw .text-layer {
       pointer-events: none !important;
     }
@@ -89,10 +102,10 @@
     }
     .mode-draw .drawing-canvas {
       cursor: crosshair;
+      touch-action: pinch-zoom;
       z-index: 30;
     }
 
-    /* Cuando la herramienta activa es Texto, hacer clic en la hoja crea un cuadro de texto */
     .mode-text .text-layer {
       pointer-events: auto;
       cursor: text;
@@ -101,8 +114,8 @@
     /* Cuadro de imagen movible, redimensionable y rotable */
     .image-box-item {
       position: absolute;
-      min-width: 60px;
-      min-height: 60px;
+      min-width: 64px;
+      min-height: 64px;
       pointer-events: auto;
       border: 2px dashed transparent;
       border-radius: 6px;
@@ -137,7 +150,6 @@
       display: block;
     }
 
-    /* Resaltado de hoja al arrastrar una imagen encima */
     .a4-sheet.drag-over-sheet {
       outline: 3px dashed #4f46e5;
       outline-offset: -6px;
@@ -147,8 +159,8 @@
     /* Cuadro de texto movible y redimensionable */
     .text-box-item {
       position: absolute;
-      min-width: 90px;
-      min-height: 36px;
+      min-width: 96px;
+      min-height: 38px;
       pointer-events: auto;
       border: 1.5px dashed transparent;
       border-radius: 6px;
@@ -163,7 +175,6 @@
       box-shadow: 0 4px 12px rgba(59, 130, 246, 0.12);
     }
 
-    /* Si el texto es blanco, darle un fondo oscuro elegante para legibilidad */
     .text-box-white-bg {
       background-color: rgba(15, 23, 42, 0.88);
       backdrop-filter: blur(2px);
@@ -187,37 +198,45 @@
       pointer-events: none;
     }
 
-    /* Barra de control flotante encima de cada cuadro seleccionado */
+    /* En modo Mover, permitir arrastrar el cuadro completo con un toque */
+    .mode-select .text-box-item {
+      touch-action: none;
+      cursor: move;
+    }
+
+    /* Barra flotante táctil encima de cada cuadro seleccionado */
     .text-box-controls {
       position: absolute;
-      top: -34px;
+      top: -40px;
       left: 0;
       display: none;
       align-items: center;
-      gap: 4px;
+      gap: 6px;
       background: #1e293b;
       color: white;
-      padding: 3px 6px;
-      border-radius: 6px;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+      padding: 5px 8px;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.25);
       z-index: 40;
       white-space: nowrap;
+      touch-action: none;
     }
 
     .text-box-item.selected .text-box-controls {
       display: flex;
     }
 
-    /* Manejador de redimensionamiento en la esquina inferior derecha */
+    /* Manejador de redimensionamiento amplio para dedos en pantalla táctil */
     .resize-handle {
       position: absolute;
-      right: -5px;
-      bottom: -5px;
-      width: 14px;
-      height: 14px;
+      right: -10px;
+      bottom: -10px;
+      width: 24px;
+      height: 24px;
       background: #3b82f6;
-      border: 2px solid #ffffff;
+      border: 3px solid #ffffff;
       border-radius: 50%;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
       cursor: nwse-resize;
       display: none;
       z-index: 45;
@@ -229,19 +248,13 @@
       display: block;
     }
 
-    ::-webkit-scrollbar {
-      width: 8px;
-      height: 8px;
+    /* Ocultar barras de scroll innecesarias en paletas horizontales móviles */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
     }
-    ::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #cbd5e1;
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #94a3b8;
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
     }
 
     /* Ocultar elementos UI durante la exportación PDF */
@@ -259,17 +272,17 @@
 
   <!-- BARRA SUPERIOR FIJA -->
   <header class="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
-    <div class="max-w-7xl mx-auto px-2 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+    <div class="max-w-7xl mx-auto px-2 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
 
-      <!-- Marca / Estado de sesión efímera -->
+      <!-- Marca / Estado -->
       <div class="flex items-center gap-2">
-        <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+        <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
           <i data-lucide="book-open" class="w-4 h-4"></i>
         </div>
         <div class="leading-tight">
           <div class="flex items-center gap-1.5">
             <span class="font-bold text-slate-800 text-sm sm:text-base tracking-tight">Cuaderno A4</span>
-            <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200" title="Esta sesión no guarda copias locales al cerrar; exporta en PDF o usa un código de sala.">
+            <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
               Sesión temporal
             </span>
           </div>
@@ -280,71 +293,84 @@
         </div>
       </div>
 
-      <!-- PALETA CENTRAL DE HERRAMIENTAS -->
-      <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80 order-3 sm:order-2 w-full sm:w-auto justify-center overflow-x-auto">
-        <button id="toolSelect" onclick="setTool('select')" class="tool-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all" title="Seleccionar y mover elementos">
+      <!-- PALETA CENTRAL DE HERRAMIENTAS (Adaptada a táctil) -->
+      <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80 order-3 sm:order-2 w-full sm:w-auto justify-between sm:justify-center overflow-x-auto no-scrollbar">
+        <button id="toolSelect" onclick="setTool('select')" class="tool-btn flex items-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all shrink-0" title="Seleccionar y mover elementos">
           <i data-lucide="mouse-pointer-2" class="w-4 h-4"></i>
-          <span class="hidden lg:inline">Mover</span>
+          <span>Mover</span>
         </button>
 
-        <button id="toolText" onclick="setTool('text')" class="tool-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-indigo-600 shadow-sm" title="Crear cuadro de texto">
+        <button id="toolText" onclick="setTool('text')" class="tool-btn flex items-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-indigo-600 shadow-sm shrink-0" title="Crear cuadro de texto">
           <i data-lucide="type" class="w-4 h-4"></i>
           <span>Texto</span>
         </button>
 
-        <button id="toolImage" onclick="openImageModal()" class="tool-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-indigo-700 hover:bg-white/80 transition-all" title="Insertar imagen de la web, galería o portapapeles (Ctrl+V)">
+        <button id="toolImage" onclick="openImageModal()" class="tool-btn flex items-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-indigo-700 hover:bg-white/80 transition-all shrink-0" title="Insertar imagen">
           <i data-lucide="image-plus" class="w-4 h-4 text-indigo-600"></i>
           <span>Imagen</span>
         </button>
 
-        <button id="toolPen" onclick="setTool('pen')" class="tool-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all" title="Lápiz (Mouse o Táctil)">
+        <button id="toolPen" onclick="setTool('pen')" class="tool-btn flex items-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all shrink-0" title="Lápiz">
           <i data-lucide="pen-tool" class="w-4 h-4"></i>
           <span>Lápiz</span>
         </button>
 
-        <button id="toolHighlighter" onclick="setTool('highlighter')" class="tool-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all" title="Subrayador pastel">
+        <button id="toolHighlighter" onclick="setTool('highlighter')" class="tool-btn flex items-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all shrink-0" title="Subrayador pastel">
           <i data-lucide="highlighter" class="w-4 h-4"></i>
           <span>Subrayar</span>
         </button>
 
-        <button id="toolEraser" onclick="setTool('eraser')" class="tool-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all" title="Borrar trazos de lápiz o subrayador">
+        <button id="toolEraser" onclick="setTool('eraser')" class="tool-btn flex items-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all shrink-0" title="Borrar trazos">
           <i data-lucide="eraser" class="w-4 h-4"></i>
-          <span class="hidden md:inline">Borrar</span>
+          <span>Borrar</span>
         </button>
 
-        <div class="h-5 w-[1px] bg-slate-300 mx-1"></div>
+        <div class="h-5 w-[1px] bg-slate-300 mx-0.5 shrink-0"></div>
 
-        <button id="btnSheetStyle" onclick="cycleSheetPattern()" class="flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-white/70 transition-all" title="Cambiar estilo de hoja (Blanca / Punteada / Rayada)">
+        <button id="btnSheetStyle" onclick="cycleSheetPattern()" class="flex items-center gap-1 px-2 py-2 sm:py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-white/70 transition-all shrink-0" title="Cambiar fondo de hoja">
           <i data-lucide="grid" class="w-4 h-4"></i>
         </button>
       </div>
 
-      <!-- ACCIONES DERECHA: CÓDIGO DE SALA + NUEVA HOJA + EXPORTAR PDF -->
-      <div class="flex items-center gap-1.5 sm:gap-2 order-2 sm:order-3">
-        <button onclick="openSyncModal()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 border border-slate-200 text-xs font-semibold transition-all" title="Ver o ingresar código para sincronizar con otro dispositivo">
+      <!-- ACCIONES DERECHA: ZOOM + CÓDIGO + NUEVA HOJA + PDF -->
+      <div class="flex items-center gap-1 sm:gap-2 order-2 sm:order-3">
+        <!-- Control de Zoom rápido para celular -->
+        <div class="flex items-center bg-slate-100 border border-slate-200 rounded-xl p-0.5 text-xs">
+          <button onclick="changeZoom(-0.15)" class="p-1.5 hover:bg-white rounded-lg text-slate-700" title="Alejar hoja">
+            <i data-lucide="zoom-out" class="w-3.5 h-3.5"></i>
+          </button>
+          <button onclick="resetZoom()" id="zoomLabel" class="px-1.5 font-mono text-[11px] font-semibold text-slate-700" title="Restablecer zoom">100%</button>
+          <button onclick="changeZoom(0.15)" class="p-1.5 hover:bg-white rounded-lg text-slate-700" title="Acercar hoja">
+            <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+
+        <button onclick="openSyncModal()" class="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 border border-slate-200 text-xs font-semibold transition-all" title="Código de sala">
           <i data-lucide="smartphone" class="w-3.5 h-3.5 text-indigo-600"></i>
-          <span class="hidden sm:inline text-slate-500 font-normal">Código:</span>
           <span id="headerRoomCode" class="font-mono tracking-wider text-indigo-700 font-bold">------</span>
         </button>
 
-        <button onclick="addNewPage()" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition-all" title="Agregar nueva hoja A4">
+        <button onclick="addNewPage()" class="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition-all" title="Agregar nueva hoja A4">
           <i data-lucide="plus" class="w-4 h-4"></i>
           <span class="hidden md:inline">Hoja</span>
         </button>
 
-        <button id="btnExportPdf" onclick="exportNotebookToPDF()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-xs font-semibold shadow-sm transition-all">
+        <button id="btnExportPdf" onclick="exportNotebookToPDF()" class="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-xs font-semibold shadow-sm transition-all">
           <i data-lucide="download" class="w-3.5 h-3.5"></i>
-          <span>Exportar PDF</span>
+          <span class="hidden sm:inline">Exportar PDF</span>
+          <span class="sm:hidden">PDF</span>
         </button>
       </div>
     </div>
 
     <!-- SUB-BARRA CONTEXTUAL DE COLORES Y OPCIONES -->
-    <div id="contextualBar" class="bg-slate-50 border-t border-slate-200/80 px-3 py-1.5 flex items-center justify-center gap-3 text-xs overflow-x-auto"></div>
+    <div id="contextualBar" class="bg-slate-50 border-t border-slate-200/80 px-2 sm:px-3 py-1.5 flex items-center justify-start sm:justify-center gap-2.5 text-xs overflow-x-auto no-scrollbar"></div>
   </header>
 
-  <!-- ÁREA DE TRABAJO DEL CUADERNO (Hojas A4 centradas) -->
-  <main id="notebookWorkspace" class="flex-1 w-full max-w-4xl mx-auto px-3 sm:px-6 py-6 sm:py-8 flex flex-col items-center gap-8"></main>
+  <!-- CONTENEDOR ESCALABLE PARA ZOOM EN MÓVIL -->
+  <div id="zoomStage" class="flex-1 w-full">
+    <main id="notebookWorkspace" class="w-full max-w-4xl mx-auto px-2 sm:px-6 py-4 sm:py-8 flex flex-col items-center gap-6 sm:gap-8"></main>
+  </div>
 
   <!-- BOTÓN FLOTANTE INFERIOR "+" PARA AGREGAR NUEVA PÁGINA -->
   <div class="w-full max-w-4xl mx-auto px-4 pb-12 flex flex-col items-center gap-3">
@@ -355,13 +381,13 @@
       <span>Agregar nueva página A4</span>
     </button>
     <p class="text-xs text-slate-400 text-center max-w-md">
-      Recuerda: este cuaderno no guarda historial local al cerrar la ventana. Exporta tu trabajo en <strong>PDF</strong> o usa el <strong>código de sala</strong> para continuar desde tu celular o PC.
+      Usa dos dedos para hacer zoom o desplazarte mientras dibujas. Exporta tu trabajo en <strong>PDF</strong> al terminar.
     </p>
   </div>
 
   <!-- MODAL DE SINCRONIZACIÓN POR CÓDIGO -->
   <div id="syncModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-100">
       <div class="flex items-center justify-between mb-4">
         <div class="flex items-center gap-2.5">
           <div class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center">
@@ -369,7 +395,7 @@
           </div>
           <div>
             <h2 class="text-base font-bold text-slate-800">Sincronizar Dispositivos</h2>
-            <p class="text-xs text-slate-500">Edita y descarga en tiempo real desde otro equipo</p>
+            <p class="text-xs text-slate-500">Edita y descarga desde otro equipo</p>
           </div>
         </div>
         <button onclick="closeSyncModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
@@ -377,7 +403,6 @@
         </button>
       </div>
 
-      <!-- Código Actual -->
       <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-5">
         <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Tu código de cuaderno actual</label>
         <div class="flex items-center justify-between gap-2">
@@ -392,12 +417,8 @@
             </button>
           </div>
         </div>
-        <p class="text-[11px] text-slate-500 mt-2">
-          Abre esta misma página en otro dispositivo o pestaña, toca <strong>Código</strong> e ingresa estas 6 letras/números para sincronizar cambios.
-        </p>
       </div>
 
-      <!-- Ingresar Código de otro dispositivo -->
       <div>
         <label for="joinCodeInput" class="block text-xs font-semibold text-slate-700 mb-1.5">¿Ya tienes un código en otro dispositivo?</label>
         <div class="flex gap-2">
@@ -418,7 +439,7 @@
 
   <!-- MODAL PARA INSERTAR IMÁGENES -->
   <div id="imageModal" class="fixed inset-0 z-50 items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 hidden">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-100">
       <div class="flex items-center justify-between mb-4">
         <div class="flex items-center gap-2.5">
           <div class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center">
@@ -426,7 +447,7 @@
           </div>
           <div>
             <h2 class="text-base font-bold text-slate-800">Agregar Imagen al Cuaderno</h2>
-            <p class="text-xs text-slate-500">Se sincroniza en vivo y se exporta en tu PDF</p>
+            <p class="text-xs text-slate-500">Se exporta en tu PDF A4</p>
           </div>
         </div>
         <button onclick="closeImageModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
@@ -440,11 +461,11 @@
       </div>
 
       <div class="mb-4">
-        <label class="block text-xs font-semibold text-slate-700 mb-1.5">1. Desde tu dispositivo o galería</label>
+        <label class="block text-xs font-semibold text-slate-700 mb-1.5">1. Desde tu galería o cámara</label>
         <label for="imageFileInput" class="flex flex-col items-center justify-center gap-1.5 p-4 rounded-xl border-2 border-dashed border-slate-300 hover:border-indigo-400 bg-slate-50 hover:bg-indigo-50/50 cursor-pointer transition-all text-center">
           <i data-lucide="upload-cloud" class="w-6 h-6 text-indigo-600"></i>
           <span class="text-xs font-semibold text-slate-700">Seleccionar imagen o foto</span>
-          <span class="text-[11px] text-slate-400">PNG, JPG, WEBP, GIF • Optimización automática</span>
+          <span class="text-[11px] text-slate-400">PNG, JPG, WEBP • Optimización automática</span>
         </label>
         <input id="imageFileInput" type="file" accept="image/*" multiple class="hidden" onchange="handleImageFileUpload(event)">
       </div>
@@ -462,7 +483,7 @@
       <div class="bg-amber-50 border border-amber-200/80 rounded-xl p-3 text-[11px] text-amber-800 flex items-start gap-2">
         <i data-lucide="clipboard-paste" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
         <div>
-          <strong>Truco rápido:</strong> Copia cualquier imagen o captura de pantalla y presiona <kbd class="px-1.5 py-0.5 bg-white border border-amber-300 rounded font-mono font-bold">Ctrl + V</kbd> directamente sobre la hoja, o arrastra el archivo encima.
+          <strong>En celular o PC:</strong> Puedes seleccionar una foto de tu galería arriba o pegar directamente desde el portapapeles.
         </div>
       </div>
     </div>
@@ -502,6 +523,7 @@
       activeTool: 'text',
       activePageId: initialPageId,
       sheetPattern: 'plain',
+      zoomLevel: 1,
       textColor: '#0f172a',
       textSize: 16,
       textBold: false,
@@ -536,11 +558,33 @@
     ];
 
     const HIGHLIGHTER_COLORS = [
-      { name: 'Amarillo claro', value: '#fef08a' },
-      { name: 'Azul claro', value: '#bae6fd' },
-      { name: 'Rosa claro', value: '#fbcfe8' },
-      { name: 'Verde claro', value: '#bbf7d0' }
+      { name: 'Amarillo', value: '#fef08a' },
+      { name: 'Azul', value: '#bae6fd' },
+      { name: 'Rosa', value: '#fbcfe8' },
+      { name: 'Verde', value: '#bbf7d0' }
     ];
+
+    // Controles de Zoom para móvil y escritorio
+    window.changeZoom = function(delta) {
+      state.zoomLevel = Math.min(2.2, Math.max(0.7, +(state.zoomLevel + delta).toFixed(2)));
+      applyZoom();
+    };
+
+    window.resetZoom = function() {
+      state.zoomLevel = 1;
+      applyZoom();
+    };
+
+    function applyZoom() {
+      const stage = document.getElementById('zoomStage');
+      const label = document.getElementById('zoomLabel');
+      if (stage) {
+        stage.style.transform = state.zoomLevel === 1 ? '' : `scale(${state.zoomLevel})`;
+      }
+      if (label) {
+        label.textContent = Math.round(state.zoomLevel * 100) + '%';
+      }
+    }
 
     async function initFirebaseSync() {
       const urlParams = new URLSearchParams(window.location.search);
@@ -767,9 +811,9 @@
         const btn = document.getElementById(btnId);
         if (!btn) return;
         if (key === tool) {
-          btn.className = 'tool-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-indigo-600 shadow-sm';
+          btn.className = 'tool-btn flex items-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-indigo-600 shadow-sm shrink-0';
         } else {
-          btn.className = 'tool-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all';
+          btn.className = 'tool-btn flex items-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all shrink-0';
         }
       });
 
@@ -794,42 +838,40 @@
 
       if (state.activeTool === 'text' || (state.activeTool === 'select' && state.selectedTextId)) {
         bar.innerHTML = `
-          <span class="text-slate-500 font-medium hidden sm:inline">Color de texto:</span>
-          <div class="flex items-center gap-1.5">
+          <div class="flex items-center gap-1.5 shrink-0">
             ${TEXT_COLORS.map(c => `
               <button onclick="setTextColor('${c.value}')"
-                class="flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs font-medium transition-all ${state.textColor === c.value ? 'border-indigo-600 bg-indigo-50 text-indigo-700 shadow-xs' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'}">
+                class="flex items-center gap-1 px-2.5 py-1.5 sm:py-1 rounded-full border text-xs font-medium transition-all ${state.textColor === c.value ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-300 bg-white text-slate-700'}">
                 <span class="w-3.5 h-3.5 rounded-full border border-slate-300" style="background-color:${c.value}"></span>
                 <span>${c.name}</span>
               </button>
             `).join('')}
           </div>
-          <div class="h-4 w-[1px] bg-slate-300"></div>
-          <div class="flex items-center gap-1">
-            <button onclick="changeTextSize(-2)" class="px-2 py-1 rounded bg-white border border-slate-300 hover:bg-slate-100 font-bold" title="Reducir tamaño">A-</button>
+          <div class="h-4 w-[1px] bg-slate-300 shrink-0"></div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="changeTextSize(-2)" class="px-2.5 py-1 rounded bg-white border border-slate-300 font-bold" title="Reducir tamaño">A-</button>
             <span class="px-1.5 font-mono text-slate-700">${state.textSize}px</span>
-            <button onclick="changeTextSize(2)" class="px-2 py-1 rounded bg-white border border-slate-300 hover:bg-slate-100 font-bold" title="Aumentar tamaño">A+</button>
-            <button onclick="toggleTextBold()" class="px-2.5 py-1 rounded border font-bold ${state.textBold ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}" title="Negrita">B</button>
+            <button onclick="changeTextSize(2)" class="px-2.5 py-1 rounded bg-white border border-slate-300 font-bold" title="Aumentar tamaño">A+</button>
+            <button onclick="toggleTextBold()" class="px-2.5 py-1 rounded border font-bold ${state.textBold ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-300'}" title="Negrita">B</button>
           </div>
-          <span class="text-slate-400 hidden md:inline ml-1">• Haz clic en cualquier parte de la hoja para escribir</span>
+          <span class="text-slate-400 hidden md:inline ml-1 shrink-0">• Toca cualquier parte de la hoja para escribir</span>
         `;
       } else if (state.activeTool === 'pen') {
         bar.innerHTML = `
-          <span class="text-slate-500 font-medium">Lápiz:</span>
-          <div class="flex items-center gap-1.5">
+          <span class="text-slate-500 font-medium shrink-0">Lápiz:</span>
+          <div class="flex items-center gap-2 shrink-0">
             ${PEN_COLORS.map(c => `
               <button onclick="setPenColor('${c.value}')"
-                class="w-6 h-6 rounded-full flex items-center justify-center transition-transform ${state.penColor === c.value ? 'scale-110 ring-2 ring-indigo-500 ring-offset-1' : 'opacity-85 hover:opacity-100'}"
+                class="w-7 h-7 rounded-full flex items-center justify-center transition-transform ${state.penColor === c.value ? 'scale-110 ring-2 ring-indigo-500 ring-offset-1' : 'opacity-85'}"
                 style="background-color:${c.value}; border: 1px solid #cbd5e1;" title="${c.name}">
               </button>
             `).join('')}
           </div>
-          <div class="h-4 w-[1px] bg-slate-300"></div>
-          <div class="flex items-center gap-1.5">
-            <span class="text-slate-500">Grosor:</span>
+          <div class="h-4 w-[1px] bg-slate-300 shrink-0"></div>
+          <div class="flex items-center gap-1.5 shrink-0">
             ${[1.5, 2.5, 4.5, 7].map(w => `
               <button onclick="setPenWidth(${w})"
-                class="w-7 h-7 rounded-lg flex items-center justify-center border ${state.penWidth === w ? 'border-indigo-600 bg-indigo-50' : 'border-slate-200 bg-white'}">
+                class="w-8 h-8 rounded-lg flex items-center justify-center border ${state.penWidth === w ? 'border-indigo-600 bg-indigo-50' : 'border-slate-200 bg-white'}">
                 <span class="rounded-full bg-slate-800 block" style="width:${w + 2}px; height:${w + 2}px;"></span>
               </button>
             `).join('')}
@@ -837,35 +879,34 @@
         `;
       } else if (state.activeTool === 'highlighter') {
         bar.innerHTML = `
-          <span class="text-slate-500 font-medium">Subrayador pastel:</span>
-          <div class="flex items-center gap-1.5">
+          <div class="flex items-center gap-1.5 shrink-0">
             ${HIGHLIGHTER_COLORS.map(c => `
               <button onclick="setHighlighterColor('${c.value}')"
-                class="flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-medium transition-all ${state.highlighterColor === c.value ? 'border-indigo-600 ring-1 ring-indigo-400 font-semibold text-slate-900' : 'border-slate-300 text-slate-700'}"
+                class="flex items-center gap-1 px-2.5 py-1.5 rounded-full border text-xs font-medium transition-all ${state.highlighterColor === c.value ? 'border-indigo-600 ring-1 ring-indigo-400 font-semibold text-slate-900' : 'border-slate-300 text-slate-700'}"
                 style="background-color:${c.value};">
                 <span>${c.name}</span>
               </button>
             `).join('')}
           </div>
-          <div class="h-4 w-[1px] bg-slate-300"></div>
-          <div class="flex items-center gap-1">
-            <button onclick="setHighlighterWidth(14)" class="px-2 py-1 rounded border text-xs ${state.highlighterWidth === 14 ? 'border-indigo-600 bg-indigo-50 font-semibold' : 'border-slate-200 bg-white'}">Fino</button>
-            <button onclick="setHighlighterWidth(22)" class="px-2 py-1 rounded border text-xs ${state.highlighterWidth === 22 ? 'border-indigo-600 bg-indigo-50 font-semibold' : 'border-slate-200 bg-white'}">Normal</button>
-            <button onclick="setHighlighterWidth(32)" class="px-2 py-1 rounded border text-xs ${state.highlighterWidth === 32 ? 'border-indigo-600 bg-indigo-50 font-semibold' : 'border-slate-200 bg-white'}">Ancho</button>
+          <div class="h-4 w-[1px] bg-slate-300 shrink-0"></div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="setHighlighterWidth(14)" class="px-2.5 py-1 rounded border text-xs ${state.highlighterWidth === 14 ? 'border-indigo-600 bg-indigo-50 font-semibold' : 'border-slate-200 bg-white'}">Fino</button>
+            <button onclick="setHighlighterWidth(22)" class="px-2.5 py-1 rounded border text-xs ${state.highlighterWidth === 22 ? 'border-indigo-600 bg-indigo-50 font-semibold' : 'border-slate-200 bg-white'}">Normal</button>
+            <button onclick="setHighlighterWidth(32)" class="px-2.5 py-1 rounded border text-xs ${state.highlighterWidth === 32 ? 'border-indigo-600 bg-indigo-50 font-semibold' : 'border-slate-200 bg-white'}">Ancho</button>
           </div>
         `;
       } else if (state.activeTool === 'eraser') {
         bar.innerHTML = `
-          <span class="text-slate-600 flex items-center gap-1.5">
+          <span class="text-slate-600 flex items-center gap-1.5 shrink-0">
             <i data-lucide="eraser" class="w-4 h-4 text-rose-500"></i>
-            Desliza el dedo o el cursor sobre cualquier trazo de lápiz o subrayado para borrarlo.
+            Desliza el dedo sobre cualquier trazo para borrarlo.
           </span>
         `;
       } else {
         bar.innerHTML = `
-          <span class="text-slate-500 flex items-center gap-1.5">
-            <i data-lucide="info" class="w-3.5 h-3.5 text-indigo-500"></i>
-            Usa <strong>Texto</strong>, <strong>Imagen</strong> (o <kbd class="px-1 py-0.5 bg-white border border-slate-300 rounded font-mono text-[10px]">Ctrl+V</kbd>), <strong>Subrayar</strong> o <strong>Lápiz</strong>.
+          <span class="text-slate-500 flex items-center gap-1.5 shrink-0">
+            <i data-lucide="hand" class="w-3.5 h-3.5 text-indigo-500"></i>
+            Toca y arrastra cualquier texto o imagen para moverlo, o usa los botones <strong>+ / -</strong> para hacer zoom.
           </span>
         `;
       }
@@ -996,13 +1037,13 @@
         const pageHeader = document.createElement('div');
         pageHeader.className = 'w-full max-w-[794px] flex items-center justify-between mb-1.5 px-1 text-xs text-slate-500 no-export';
         pageHeader.innerHTML = `
-          <span class="font-semibold text-slate-600">Página ${index + 1} de ${state.pages.length} <span class="text-slate-400 font-normal">• Formato A4</span></span>
+          <span class="font-semibold text-slate-600">Página ${index + 1} de ${state.pages.length} <span class="text-slate-400 font-normal">• A4</span></span>
           <div class="flex items-center gap-2">
-            <button onclick="clearPageStrokes('${page.id}')" class="hover:text-amber-600 flex items-center gap-1 px-2 py-0.5 rounded hover:bg-white transition-colors" title="Borrar solo dibujos y subrayados de esta hoja">
+            <button onclick="clearPageStrokes('${page.id}')" class="hover:text-amber-600 flex items-center gap-1 px-2 py-1 rounded hover:bg-white transition-colors" title="Borrar dibujos y subrayados">
               <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
               <span>Limpiar trazos</span>
             </button>
-            <button onclick="deletePage('${page.id}')" class="hover:text-rose-600 flex items-center gap-1 px-2 py-0.5 rounded hover:bg-white transition-colors" title="Eliminar esta hoja">
+            <button onclick="deletePage('${page.id}')" class="hover:text-rose-600 flex items-center gap-1 px-2 py-1 rounded hover:bg-white transition-colors" title="Eliminar hoja">
               <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
               <span>Eliminar</span>
             </button>
@@ -1085,48 +1126,57 @@
     }
 
     function setupTextLayerEvents(pageId, textLayer) {
+      let downX = 0;
+      let downY = 0;
+
       textLayer.addEventListener('pointerdown', (e) => {
         if (e.target !== textLayer) return;
+        downX = e.clientX;
+        downY = e.clientY;
 
         if (state.activeTool === 'select') {
           state.selectedTextId = null;
           state.selectedImageId = null;
           refreshSelectionVisuals();
           renderContextualBar();
-          return;
         }
+      });
 
-        if (state.activeTool === 'text') {
-          const rect = textLayer.getBoundingClientRect();
-          const xPct = Math.min(0.75, Math.max(0.03, (e.clientX - rect.left) / rect.width));
-          const yPct = Math.min(0.88, Math.max(0.03, (e.clientY - rect.top) / rect.height));
+      // Usar pointerup con tolerancia de movimiento para no crear cuadros accidentales al hacer scroll en celular
+      textLayer.addEventListener('pointerup', (e) => {
+        if (e.target !== textLayer || state.activeTool !== 'text') return;
+        const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
+        if (dist > 10) return; // Fue un deslizamiento de pantalla (scroll), no un toque
 
-          const newBox = {
-            id: 'txt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
-            x: xPct,
-            y: yPct,
-            w: 0.34,
-            h: 0.08,
-            text: '',
-            color: state.textColor,
-            fontSize: state.textSize,
-            bold: state.textBold
-          };
+        const rect = textLayer.getBoundingClientRect();
+        const xPct = Math.min(0.68, Math.max(0.03, (e.clientX - rect.left) / rect.width));
+        const yPct = Math.min(0.88, Math.max(0.03, (e.clientY - rect.top) / rect.height));
 
-          const page = state.pages.find(p => p.id === pageId);
-          if (!page) return;
-          page.textBoxes.push(newBox);
-          state.selectedTextId = newBox.id;
-          state.selectedImageId = null;
+        const newBox = {
+          id: 'txt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+          x: xPct,
+          y: yPct,
+          w: 0.42,
+          h: 0.08,
+          text: '',
+          color: state.textColor,
+          fontSize: state.textSize,
+          bold: state.textBold
+        };
 
-          renderPageElements(pageId);
-          scheduleCloudSync();
+        const page = state.pages.find(p => p.id === pageId);
+        if (!page) return;
+        page.textBoxes.push(newBox);
+        state.selectedTextId = newBox.id;
+        state.selectedImageId = null;
 
-          setTimeout(() => {
-            const contentEl = document.querySelector(`[data-box-id="${newBox.id}"] .text-box-content`);
-            if (contentEl) contentEl.focus();
-          }, 20);
-        }
+        renderPageElements(pageId);
+        scheduleCloudSync();
+
+        setTimeout(() => {
+          const contentEl = document.querySelector(`[data-box-id="${newBox.id}"] .text-box-content`);
+          if (contentEl) contentEl.focus();
+        }, 20);
       });
     }
 
@@ -1153,17 +1203,17 @@
         const controls = document.createElement('div');
         controls.className = 'text-box-controls no-export';
         controls.innerHTML = `
-          <button type="button" class="drag-handle cursor-move px-1.5 py-0.5 hover:bg-slate-700 rounded flex items-center gap-1 text-[11px]" title="Mover imagen">
-            <i data-lucide="move" class="w-3 h-3"></i> Mover
+          <button type="button" class="drag-handle cursor-move px-2 py-1 hover:bg-slate-700 rounded flex items-center gap-1 text-xs" title="Mover imagen">
+            <i data-lucide="move" class="w-3.5 h-3.5"></i> Mover
           </button>
-          <button type="button" data-action="rotate" class="px-1.5 py-0.5 hover:bg-slate-700 rounded flex items-center gap-1 text-[11px]" title="Rotar 90°">
-            <i data-lucide="rotate-cw" class="w-3 h-3"></i>
+          <button type="button" data-action="rotate" class="p-1.5 hover:bg-slate-700 rounded" title="Rotar 90°">
+            <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
           </button>
-          <button type="button" data-action="front" class="px-1.5 py-0.5 hover:bg-slate-700 rounded text-[11px]" title="Traer al frente">
-            <i data-lucide="bring-to-front" class="w-3 h-3"></i>
+          <button type="button" data-action="front" class="p-1.5 hover:bg-slate-700 rounded" title="Traer al frente">
+            <i data-lucide="bring-to-front" class="w-3.5 h-3.5"></i>
           </button>
-          <button type="button" data-action="delete" class="px-1.5 py-0.5 hover:bg-rose-600 rounded text-rose-300 hover:text-white" title="Eliminar imagen">
-            <i data-lucide="trash-2" class="w-3 h-3"></i>
+          <button type="button" data-action="delete" class="p-1.5 hover:bg-rose-600 rounded text-rose-300 hover:text-white" title="Eliminar imagen">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
           </button>
         `;
 
@@ -1249,21 +1299,21 @@
         const controls = document.createElement('div');
         controls.className = 'text-box-controls no-export';
         controls.innerHTML = `
-          <button type="button" class="drag-handle cursor-move px-1.5 py-0.5 hover:bg-slate-700 rounded flex items-center gap-1 text-[11px]" title="Arrastrar cuadro">
-            <i data-lucide="move" class="w-3 h-3"></i> Mover
+          <button type="button" class="drag-handle cursor-move px-2 py-1 hover:bg-slate-700 rounded flex items-center gap-1 text-xs" title="Arrastrar cuadro">
+            <i data-lucide="move" class="w-3.5 h-3.5"></i> Mover
           </button>
-          <button type="button" data-action="color-black" class="w-4 h-4 rounded-full bg-slate-900 border border-white/60" title="Texto Negro"></button>
-          <button type="button" data-action="color-blue" class="w-4 h-4 rounded-full bg-blue-600 border border-white/60" title="Texto Azul"></button>
-          <button type="button" data-action="color-red" class="w-4 h-4 rounded-full bg-red-600 border border-white/60" title="Texto Rojo"></button>
-          <button type="button" data-action="color-white" class="w-4 h-4 rounded-full bg-white border border-slate-400" title="Texto Blanco"></button>
-          <button type="button" data-action="delete" class="px-1.5 py-0.5 hover:bg-rose-600 rounded text-rose-300 hover:text-white" title="Eliminar texto">
-            <i data-lucide="trash-2" class="w-3 h-3"></i>
+          <button type="button" data-action="color-black" class="w-5 h-5 rounded-full bg-slate-900 border border-white/60" title="Texto Negro"></button>
+          <button type="button" data-action="color-blue" class="w-5 h-5 rounded-full bg-blue-600 border border-white/60" title="Texto Azul"></button>
+          <button type="button" data-action="color-red" class="w-5 h-5 rounded-full bg-red-600 border border-white/60" title="Texto Rojo"></button>
+          <button type="button" data-action="color-white" class="w-5 h-5 rounded-full bg-white border border-slate-400" title="Texto Blanco"></button>
+          <button type="button" data-action="delete" class="p-1.5 hover:bg-rose-600 rounded text-rose-300 hover:text-white" title="Eliminar texto">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
           </button>
         `;
 
         const content = document.createElement('div');
         content.className = 'text-box-content';
-        content.contentEditable = 'true';
+        content.contentEditable = state.activeTool === 'select' ? 'false' : 'true';
         content.dataset.placeholder = 'Escribe aquí...';
         content.style.color = box.color;
         content.style.fontSize = box.fontSize + 'px';
@@ -1283,6 +1333,11 @@
             state.textBold = box.bold;
             refreshSelectionVisuals();
             renderContextualBar();
+          }
+          // En modo Mover, arrastrar directamente desde cualquier parte del cuadro con el dedo
+          if (state.activeTool === 'select' && !e.target.closest('.text-box-controls') && !e.target.classList.contains('resize-handle')) {
+            e.preventDefault();
+            startDragBox(e, box, item, textLayer);
           }
         });
 
@@ -1345,6 +1400,10 @@
     function refreshSelectionVisuals() {
       document.querySelectorAll('.text-box-item').forEach(el => {
         el.classList.toggle('selected', el.dataset.boxId === state.selectedTextId);
+        const content = el.querySelector('.text-box-content');
+        if (content) {
+          content.contentEditable = state.activeTool === 'select' ? 'false' : 'true';
+        }
       });
       document.querySelectorAll('.image-box-item').forEach(el => {
         el.classList.toggle('selected', el.dataset.imageId === state.selectedImageId);
@@ -1370,11 +1429,13 @@
       function onUp() {
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
         scheduleCloudSync();
       }
 
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
     }
 
     function startResizeImageBox(startEvent, imgObj, itemEl, layerEl) {
@@ -1401,11 +1462,13 @@
       function onUp() {
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
         scheduleCloudSync();
       }
 
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
     }
 
     function startResizeTextBox(startEvent, pageId, box, itemEl, layerEl) {
@@ -1427,16 +1490,19 @@
       function onUp() {
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
         scheduleCloudSync();
       }
 
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
     }
 
     function setupCanvasDrawing(pageId, canvas) {
       let isDrawing = false;
       let currentStroke = null;
+      const activePointers = new Set();
 
       function resizeCanvasBuffer() {
         const rect = canvas.getBoundingClientRect();
@@ -1459,11 +1525,19 @@
       }
 
       canvas.addEventListener('pointerdown', (e) => {
+        activePointers.add(e.pointerId);
+
+        // Si toca con 2 dedos (pellizco para zoom o scroll), cancelar dibujo para dejar hacer zoom libremente
+        if (activePointers.size > 1) {
+          isDrawing = false;
+          currentStroke = null;
+          return;
+        }
+
         if (state.activeTool !== 'pen' && state.activeTool !== 'highlighter' && state.activeTool !== 'eraser') {
           return;
         }
         e.preventDefault();
-        canvas.setPointerCapture(e.pointerId);
         isDrawing = true;
 
         const pt = getNormalizedPoint(e);
@@ -1489,7 +1563,7 @@
       });
 
       canvas.addEventListener('pointermove', (e) => {
-        if (!isDrawing) return;
+        if (!isDrawing || activePointers.size > 1) return;
         e.preventDefault();
         const pt = getNormalizedPoint(e);
 
@@ -1505,12 +1579,12 @@
       });
 
       function finishStroke(e) {
+        if (e && e.pointerId !== undefined) {
+          activePointers.delete(e.pointerId);
+        }
         if (!isDrawing) return;
         isDrawing = false;
         currentStroke = null;
-        if (e && e.pointerId !== undefined) {
-          try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
-        }
         scheduleCloudSync();
       }
 
@@ -1522,7 +1596,7 @@
       const page = state.pages.find(p => p.id === pageId);
       if (!page || page.strokes.length === 0) return;
 
-      const threshold = 0.024;
+      const threshold = 0.028;
       const initialLen = page.strokes.length;
 
       page.strokes = page.strokes.filter(stroke => {
@@ -1590,15 +1664,20 @@
     window.exportNotebookToPDF = async function() {
       const btn = document.getElementById('btnExportPdf');
       const originalHtml = btn.innerHTML;
+      const prevZoom = state.zoomLevel;
 
       try {
+        // Restablecer zoom temporalmente a 100% para captura A4 nítida
+        state.zoomLevel = 1;
+        applyZoom();
+
         state.selectedTextId = null;
         state.selectedImageId = null;
         refreshSelectionVisuals();
         document.body.classList.add('exporting-pdf');
 
         btn.disabled = true;
-        btn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>Generando PDF...</span>`;
+        btn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>PDF...</span>`;
         if (window.lucide) window.lucide.createIcons();
 
         const { jsPDF } = window.jspdf;
@@ -1628,12 +1707,14 @@
 
         const fileName = `Cuaderno_${state.roomCode}_${new Date().toISOString().slice(0, 10)}.pdf`;
         pdf.save(fileName);
-        showToast('PDF exportado correctamente (' + sheets.length + (sheets.length === 1 ? ' página)' : ' páginas)'));
+        showToast('PDF exportado (' + sheets.length + (sheets.length === 1 ? ' página)' : ' páginas)'));
       } catch (err) {
         console.error('Error exportando PDF:', err);
-        showToast('Ocurrió un error al generar el PDF. Intenta de nuevo.', 'error');
+        showToast('Error al generar el PDF. Intenta de nuevo.', 'error');
       } finally {
         document.body.classList.remove('exporting-pdf');
+        state.zoomLevel = prevZoom;
+        applyZoom();
         btn.disabled = false;
         btn.innerHTML = originalHtml;
         if (window.lucide) window.lucide.createIcons();
@@ -1700,10 +1781,10 @@
       if (!Array.isArray(page.images)) page.images = [];
 
       const ratio = (naturalH || 300) / (naturalW || 400);
-      const wPct = 0.42;
+      const wPct = 0.45;
       const hPct = Math.min(0.55, Math.max(0.08, wPct * ratio / 1.4142));
 
-      const xPct = customX !== null ? customX : Math.min(0.55, 0.14 + (page.images.length % 4) * 0.04);
+      const xPct = customX !== null ? customX : Math.min(0.50, 0.14 + (page.images.length % 4) * 0.04);
       const yPct = customY !== null ? customY : Math.min(0.70, 0.14 + (page.images.length % 4) * 0.04);
 
       const newImg = {
@@ -1734,9 +1815,8 @@
           try {
             const { dataUrl, naturalW, naturalH } = await compressImageToDataUrl(ev.target.result);
             insertImageObjectIntoPage(targetPageId, dataUrl, naturalW, naturalH, customX, customY);
-            showToast('Imagen agregada al cuaderno');
+            showToast('Imagen agregada');
           } catch (err) {
-            console.error('Error procesando imagen:', err);
             showToast('No se pudo procesar la imagen', 'error');
           }
           resolve();
@@ -1781,7 +1861,7 @@
             resolve(true);
           };
           probe.onerror = () => {
-            showToast('No se pudo cargar esa URL. Prueba copiar la imagen y pegarla con Ctrl+V.', 'error');
+            showToast('No se pudo cargar esa URL.', 'error');
             resolve(false);
           };
           probe.src = url;
@@ -1876,7 +1956,7 @@
       tempInput.select();
       document.execCommand('copy');
       document.body.removeChild(tempInput);
-      showToast('Código ' + code + ' copiado al portapapeles');
+      showToast('Código ' + code + ' copiado');
     };
 
     window.joinRoomByCode = async function() {
@@ -1905,7 +1985,7 @@
       renderAllPages();
       updateRoomCodeUI();
       await connectToRoom(newCode, true);
-      showToast('Nuevo cuaderno creado con código ' + newCode);
+      showToast('Nuevo cuaderno: ' + newCode);
     };
 
     function showToast(message, type = 'info') {
@@ -1920,7 +2000,7 @@
       setTimeout(() => {
         toast.style.opacity = '0';
         setTimeout(() => toast.remove(), 300);
-      }, 3200);
+      }, 3000);
     }
 
     function initApp() {
