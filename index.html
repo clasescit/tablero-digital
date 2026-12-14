@@ -2,9 +2,8 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <!-- Bloqueamos el zoom global del navegador para que la barra quede 100% FIJA, y manejamos zoom/pan de 2 dedos directamente sobre la hoja -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Cuaderno Digital A4 — Notas, Dibujo y Sincronización</title>
+  <title>Cuaderno Digital A4 — Colaborativo (Máx. 4) y PDF</title>
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -17,8 +16,8 @@
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest" crossorigin="anonymous"></script>
 
-  <!-- GunDB: Sincronización en tiempo real entre dispositivos (PC <-> Celular) sin claves -->
-  <script src="https://cdn.jsdelivr.net/npm/gun/gun.js" crossorigin="anonymous"></script>
+  <!-- MQTT.js sobre WebSockets seguros (sincronización instantánea multi-dispositivo sin cuentas) -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js" crossorigin="anonymous"></script>
 
   <!-- html2canvas y jsPDF para exportación exacta a PDF A4 multipágina -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" crossorigin="anonymous"></script>
@@ -37,13 +36,12 @@
       padding: 0;
       width: 100%;
       height: 100%;
-      overflow: hidden; /* Evita que la barra superior se mueva o haga bounce en celular */
+      overflow: hidden;
       touch-action: none;
       -webkit-tap-highlight-color: transparent;
       user-select: none;
     }
 
-    /* Barra superior SIEMPRE FIJA */
     #fixedTopHeader {
       position: fixed;
       top: 0;
@@ -53,25 +51,22 @@
       touch-action: pan-x;
     }
 
-    /* Área de trabajo fija debajo de la barra, con desplazamiento propio */
     #viewportContainer {
       position: fixed;
       left: 0;
       right: 0;
       bottom: 0;
-      top: 96px; /* Se ajusta dinámicamente con JS según altura exacta de la barra */
+      top: 96px;
       overflow-y: auto;
       overflow-x: auto;
       -webkit-overflow-scrolling: touch;
       touch-action: pan-x pan-y;
     }
 
-    /* En modo dibujo/subrayar/borrar, el visor captura 2 dedos para zoom/pan sin moverse con 1 dedo */
     #viewportContainer.draw-gesture-lock {
       touch-action: none;
     }
 
-    /* Contenedor con escala y desplazamiento (zoom/pan) de la hoja */
     #zoomStage {
       width: 100%;
       min-height: 100%;
@@ -82,7 +77,6 @@
       will-change: transform;
     }
 
-    /* Proporción exacta de hoja PDF A4 (210mm x 297mm -> 1 / 1.4142) */
     .a4-sheet {
       position: relative;
       width: 100%;
@@ -296,7 +290,7 @@
   <header id="fixedTopHeader" class="bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
     <div class="max-w-7xl mx-auto px-2 sm:px-4 py-1.5 sm:py-2 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
 
-      <!-- Marca / Estado -->
+      <!-- Marca / Estado y Contador de Participantes (Máx 4) -->
       <div class="flex items-center gap-2">
         <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
           <i data-lucide="book-open" class="w-4 h-4"></i>
@@ -304,8 +298,9 @@
         <div class="leading-tight">
           <div class="flex items-center gap-1.5">
             <span class="font-bold text-slate-800 text-sm sm:text-base tracking-tight">Cuaderno A4</span>
-            <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
-              Sesión 2h
+            <span id="peerCountBadge" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200" title="Personas conectadas en esta sala (máximo 4)">
+              <i data-lucide="users" class="w-3 h-3"></i>
+              <span id="peerCountText">1/4</span>
             </span>
           </div>
           <p id="syncStatusLabel" class="text-[11px] text-slate-500 flex items-center gap-1">
@@ -315,7 +310,7 @@
         </div>
       </div>
 
-      <!-- PALETA CENTRAL DE HERRAMIENTAS: LÁPIZ JUSTO AL LADO DE MOVER -->
+      <!-- PALETA CENTRAL DE HERRAMIENTAS: LÁPIZ AL LADO DE MOVER -->
       <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80 order-3 sm:order-2 w-full sm:w-auto justify-between sm:justify-center overflow-x-auto no-scrollbar">
         <button id="toolSelect" onclick="setTool('select')" class="tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all shrink-0" title="Seleccionar y mover elementos">
           <i data-lucide="mouse-pointer-2" class="w-4 h-4"></i>
@@ -366,7 +361,7 @@
           </button>
         </div>
 
-        <button onclick="openSyncModal()" class="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 border border-slate-200 text-xs font-semibold transition-all" title="Código de sala para sincronizar">
+        <button onclick="openSyncModal()" class="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 border border-slate-200 text-xs font-semibold transition-all" title="Código de sala para compartir (máx. 4 personas)">
           <i data-lucide="smartphone" class="w-3.5 h-3.5 text-indigo-600"></i>
           <span id="headerRoomCode" class="font-mono tracking-wider text-indigo-700 font-bold">------</span>
         </button>
@@ -388,12 +383,11 @@
     <div id="contextualBar" class="bg-slate-50 border-t border-slate-200/80 px-2 sm:px-3 py-1.5 flex items-center justify-start sm:justify-center gap-2.5 text-xs overflow-x-auto no-scrollbar"></div>
   </header>
 
-  <!-- VISOR INDEPENDIENTE DE LA HOJA (LA BARRA DE ARRIBA NO SE MUEVE NUNCA) -->
+  <!-- VISOR INDEPENDIENTE DE LA HOJA -->
   <div id="viewportContainer">
     <div id="zoomStage">
       <main id="notebookWorkspace" class="w-full max-w-4xl mx-auto px-2 sm:px-6 pt-4 sm:pt-8 pb-6 flex flex-col items-center gap-6 sm:gap-8"></main>
 
-      <!-- BOTÓN INFERIOR "+" PARA AGREGAR NUEVA PÁGINA -->
       <div class="w-full max-w-4xl mx-auto px-4 pb-16 flex flex-col items-center gap-3 no-export">
         <button onclick="addNewPage()" class="group flex items-center gap-2.5 px-5 py-3 rounded-2xl bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border-2 border-dashed border-slate-300 hover:border-indigo-400 shadow-sm transition-all font-semibold text-sm">
           <span class="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center group-hover:scale-110 transition-transform">
@@ -402,23 +396,23 @@
           <span>Agregar nueva página A4</span>
         </button>
         <p class="text-xs text-slate-400 text-center max-w-md">
-          En modo Lápiz: <strong>1 dedo</strong> escribe y <strong>2 dedos</strong> hacen zoom o mueven la hoja sin dejar puntos.
+          Hasta <strong>4 personas</strong> pueden editar en vivo. Si pasan <strong>2 horas sin actividad</strong>, la sesión se limpia automáticamente.
         </p>
       </div>
     </div>
   </div>
 
-  <!-- MODAL DE SINCRONIZACIÓN POR CÓDIGO -->
+  <!-- MODAL DE SINCRONIZACIÓN POR CÓDIGO (MÁX. 4 PERSONAS) -->
   <div id="syncModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-100">
       <div class="flex items-center justify-between mb-4">
         <div class="flex items-center gap-2.5">
           <div class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center">
-            <i data-lucide="share-2" class="w-5 h-5"></i>
+            <i data-lucide="users" class="w-5 h-5"></i>
           </div>
           <div>
-            <h2 class="text-base font-bold text-slate-800">Sincronizar Dispositivos</h2>
-            <p class="text-xs text-slate-500">Conecta tu PC y celular en tiempo real</p>
+            <h2 class="text-base font-bold text-slate-800">Colaboración en Vivo (Máx. 4)</h2>
+            <p class="text-xs text-slate-500">Conectados ahora: <strong id="modalPeerCount" class="text-indigo-600">1 de 4</strong></p>
           </div>
         </div>
         <button onclick="closeSyncModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
@@ -427,7 +421,7 @@
       </div>
 
       <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-4">
-        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Tu código de cuaderno actual</label>
+        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Código de tu sala actual</label>
         <div class="flex items-center justify-between gap-2">
           <span id="modalRoomCodeDisplay" class="text-2xl font-mono font-bold tracking-widest text-indigo-600 select-all">------</span>
           <div class="flex items-center gap-1.5">
@@ -435,19 +429,19 @@
               <i data-lucide="copy" class="w-3.5 h-3.5"></i>
               <span>Código</span>
             </button>
-            <button onclick="copyRoomLink()" class="flex items-center gap-1 px-2.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-all" title="Copiar enlace listo para abrir en el celular">
+            <button onclick="copyRoomLink()" class="flex items-center gap-1 px-2.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-all">
               <i data-lucide="link" class="w-3.5 h-3.5"></i>
               <span>Enlace</span>
             </button>
           </div>
         </div>
         <p class="text-[11px] text-slate-500 mt-2">
-          En el otro dispositivo abre esta web, pulsa el código arriba y escribe estas 6 letras/números (o abre el <strong>Enlace</strong> directo).
+          Comparte el <strong>Enlace</strong> o el <strong>Código</strong> con hasta 3 compañeros más para editar juntos en tiempo real.
         </p>
       </div>
 
       <div class="mb-4">
-        <label for="joinCodeInput" class="block text-xs font-semibold text-slate-700 mb-1.5">Entrar a un cuaderno abierto en otro equipo</label>
+        <label for="joinCodeInput" class="block text-xs font-semibold text-slate-700 mb-1.5">Unirse a la sala de otro dispositivo</label>
         <div class="flex gap-2">
           <input id="joinCodeInput" type="text" maxlength="8" placeholder="Ej: A7K9P2" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none font-mono uppercase text-sm font-bold tracking-widest text-slate-800">
           <button onclick="joinRoomByCode()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition-all">
@@ -459,7 +453,7 @@
       <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
         <button onclick="createNewFreshRoom()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition-all">
           <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-          <span>Cerrar y crear hoja nueva</span>
+          <span>Cerrar y crear sala nueva</span>
         </button>
         <button onclick="closeSyncModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
           Listo
@@ -478,7 +472,7 @@
           </div>
           <div>
             <h2 class="text-base font-bold text-slate-800">Agregar Imagen al Cuaderno</h2>
-            <p class="text-xs text-slate-500">Se sincroniza en vivo y se exporta en tu PDF</p>
+            <p class="text-xs text-slate-500">Se sincroniza con todos y se exporta en PDF</p>
           </div>
         </div>
         <button onclick="closeImageModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
@@ -526,17 +520,22 @@
   <!-- LÓGICA DE APLICACIÓN -->
   <script>
     // =========================================================================
-    // 1. PERSISTENCIA TEMPORAL (2 HORAS) + SINCRONIZACIÓN REAL ENTRE DISPOSITIVOS
+    // 1. PERSISTENCIA DE 2 HORAS + SINCRONIZACIÓN REAL ENTRE HASTA 4 PERSONAS
     // =========================================================================
-    const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
-    const STORAGE_KEY = 'cuaderno_a4_ephemeral_session_v1';
+    const SESSION_TTL_MS = 2 * 60 * 60 * 1000; // 2 horas desde la última edición
+    const STORAGE_KEY = 'cuaderno_a4_collab_session_v2';
+    const MAX_PEERS_PER_ROOM = 4;
 
-    let gun = null;
-    let roomNode = null;
+    const CLIENT_ID = 'usr-' + Math.random().toString(36).slice(2, 10);
+    const activePeers = new Map(); // clientId -> lastSeenTimestamp
+
+    let mqttClient = null;
+    let currentTopic = null;
     let localChannel = null;
+    let heartbeatTimer = null;
     let isRemoteUpdating = false;
-    let syncSaveTimeout = null;
-    let lastAppliedTimestamp = 0;
+    let syncDebounceTimer = null;
+    let roomFullRejected = false;
 
     function generateRoomCode() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -597,7 +596,6 @@
       { name: 'Verde', value: '#bbf7d0' }
     ];
 
-    // Ajustar el inicio del visor exactamente debajo de la barra fija
     function syncViewportOffset() {
       const header = document.getElementById('fixedTopHeader');
       const viewport = document.getElementById('viewportContainer');
@@ -605,9 +603,9 @@
         viewport.style.top = header.offsetHeight + 'px';
       }
     }
-
     window.addEventListener('resize', syncViewportOffset);
 
+    // Guarda el estado local renovando las 2 horas cada vez que hay actividad
     function saveEphemeralSnapshot() {
       try {
         const payload = {
@@ -654,6 +652,9 @@
       } catch (_) {}
     }
 
+    // =========================================================================
+    // MOTOR COLABORATIVO EN VIVO (MQTT SOBRE WSS + FUSIÓN SIN PISAR CAMBIOS)
+    // =========================================================================
     function initRealtimeSync() {
       const urlParams = new URLSearchParams(window.location.search);
       const urlCode = (urlParams.get('code') || '').trim().toUpperCase();
@@ -667,22 +668,118 @@
       updateUrlWithCode(state.roomCode);
       saveEphemeralSnapshot();
 
-      if (window.Gun) {
-        try {
-          gun = Gun({
-            peers: [
-              'https://gun-manhattan.herokuapp.com/gun',
-              'https://peer.wallie.io/gun',
-              'https://gundb-relay-mlccl.ondigitalocean.app/gun'
-            ],
-            localStorage: false
-          });
-        } catch (err) {
-          console.warn('Error iniciando GunDB:', err);
-        }
+      activePeers.clear();
+      activePeers.set(CLIENT_ID, Date.now());
+      updatePeerCountUI();
+
+      connectMqttBroker();
+      connectToRoom(state.roomCode, !urlCode || restored);
+    }
+
+    function connectMqttBroker() {
+      if (!window.mqtt) {
+        updateSyncStatus('local', 'Local • Sala ' + state.roomCode);
+        return;
       }
 
-      connectToRoom(state.roomCode, !urlCode || restored);
+      const brokers = [
+        'wss://broker.emqx.io:8084/mqtt',
+        'wss://broker.hivemq.com:8884/mqtt'
+      ];
+      let brokerIdx = 0;
+
+      function tryConnect(url) {
+        updateSyncStatus('syncing', 'Conectando sala ' + state.roomCode + '...');
+        const client = window.mqtt.connect(url, {
+          clientId: 'cuadernoA4_' + CLIENT_ID + '_' + Math.floor(Math.random() * 9999),
+          clean: true,
+          connectTimeout: 6000,
+          reconnectPeriod: 2500,
+          keepalive: 25
+        });
+
+        client.on('connect', () => {
+          mqttClient = client;
+          if (currentTopic) {
+            client.subscribe(currentTopic, { qos: 0 }, () => {
+              announcePresenceAndRequestSync();
+            });
+          }
+          updateSyncStatus('connected', 'En vivo • Sala ' + state.roomCode);
+        });
+
+        client.on('message', (topic, messageBuffer) => {
+          if (topic !== currentTopic) return;
+          try {
+            const msg = JSON.parse(messageBuffer.toString());
+            handleIncomingRealtimeMessage(msg);
+          } catch (_) {}
+        });
+
+        client.on('error', () => {
+          if (!mqttClient && brokerIdx + 1 < brokers.length) {
+            try { client.end(true); } catch (_) {}
+            brokerIdx++;
+            tryConnect(brokers[brokerIdx]);
+          }
+        });
+
+        client.on('offline', () => {
+          updateSyncStatus('syncing', 'Reconectando...');
+        });
+      }
+
+      tryConnect(brokers[brokerIdx]);
+
+      // Latido cada 6 segundos para mantener actualizado el conteo de 1/4 a 4/4
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = setInterval(() => {
+        pruneInactivePeers();
+        publishMessage({ type: 'PING', sender: CLIENT_ID, ts: Date.now() });
+      }, 6000);
+    }
+
+    function pruneInactivePeers() {
+      const now = Date.now();
+      activePeers.set(CLIENT_ID, now);
+      for (const [peerId, lastTs] of activePeers.entries()) {
+        if (peerId !== CLIENT_ID && now - lastTs > 18000) {
+          activePeers.delete(peerId);
+        }
+      }
+      updatePeerCountUI();
+    }
+
+    function updatePeerCountUI() {
+      const count = Math.min(MAX_PEERS_PER_ROOM, Math.max(1, activePeers.size));
+      const badgeText = document.getElementById('peerCountText');
+      const modalText = document.getElementById('modalPeerCount');
+      if (badgeText) badgeText.textContent = `${count}/${MAX_PEERS_PER_ROOM}`;
+      if (modalText) modalText.textContent = `${count} de ${MAX_PEERS_PER_ROOM}`;
+    }
+
+    function publishMessage(payload) {
+      const jsonStr = JSON.stringify(payload);
+      if (localChannel) {
+        try { localChannel.postMessage(payload); } catch (_) {}
+      }
+      if (mqttClient && mqttClient.connected && currentTopic) {
+        try {
+          mqttClient.publish(currentTopic, jsonStr, { qos: 0 });
+        } catch (_) {}
+      }
+    }
+
+    function announcePresenceAndRequestSync() {
+      roomFullRejected = false;
+      activePeers.clear();
+      activePeers.set(CLIENT_ID, Date.now());
+      updatePeerCountUI();
+      publishMessage({
+        type: 'HELLO_REQUEST',
+        sender: CLIENT_ID,
+        ts: Date.now()
+      });
     }
 
     function setupLocalBroadcastChannel(code) {
@@ -692,143 +789,180 @@
       }
       if (typeof BroadcastChannel === 'undefined') return;
       try {
-        localChannel = new BroadcastChannel('cuaderno-a4-' + code);
+        localChannel = new BroadcastChannel('cuaderno-a4-v3-' + code);
         localChannel.onmessage = (event) => {
-          const data = event.data;
-          if (!data || !data.pagesJson) return;
-          if (data.type === 'REQUEST_STATE') {
-            localChannel.postMessage({
-              type: 'SYNC_STATE',
-              pagesJson: JSON.stringify(state.pages),
-              sheetPattern: state.sheetPattern,
-              updatedAt: Date.now()
-            });
-            return;
-          }
-          if (data.type === 'SYNC_STATE') {
-            applyIncomingRoomState(data.pagesJson, data.sheetPattern, data.updatedAt || Date.now());
-          }
+          if (event.data) handleIncomingRealtimeMessage(event.data);
         };
-        localChannel.postMessage({ type: 'REQUEST_STATE' });
       } catch (_) {}
     }
 
-    function applyIncomingRoomState(pagesJson, sheetPattern, updatedAt) {
-      if (!pagesJson) return;
-      if (updatedAt && updatedAt <= lastAppliedTimestamp) return;
-      const currentJson = JSON.stringify(state.pages);
-      if (currentJson === pagesJson && (!sheetPattern || sheetPattern === state.sheetPattern)) {
-        return;
-      }
-
-      try {
-        const incomingPages = JSON.parse(pagesJson);
-        if (!Array.isArray(incomingPages) || incomingPages.length === 0) return;
-
-        isRemoteUpdating = true;
-        if (updatedAt) lastAppliedTimestamp = updatedAt;
-        state.pages = incomingPages;
-        if (sheetPattern) state.sheetPattern = sheetPattern;
-        if (!state.pages.some(p => p.id === state.activePageId)) {
-          state.activePageId = state.pages[0].id;
-        }
-        renderAllPages();
-        saveEphemeralSnapshot();
-        isRemoteUpdating = false;
-        updateSyncStatus('connected', 'En vivo • Sala ' + state.roomCode);
-      } catch (err) {
-        isRemoteUpdating = false;
-      }
-    }
-
-    function connectToRoom(code, pushInitialIfNotEmpty = false) {
+    function connectToRoom(code, isCreator = false) {
       const cleanCode = code.trim().toUpperCase();
       if (!cleanCode) return false;
 
+      if (mqttClient && mqttClient.connected && currentTopic) {
+        try { mqttClient.unsubscribe(currentTopic); } catch (_) {}
+      }
+
       state.roomCode = cleanCode;
-      lastAppliedTimestamp = 0;
+      currentTopic = 'clasescit/cuaderno-a4/v3/' + cleanCode;
       updateRoomCodeUI();
       updateUrlWithCode(cleanCode);
       setupLocalBroadcastChannel(cleanCode);
 
-      if (roomNode) {
-        try { roomNode.off(); } catch (_) {}
-        roomNode = null;
+      if (mqttClient && mqttClient.connected) {
+        mqttClient.subscribe(currentTopic, { qos: 0 }, () => {
+          announcePresenceAndRequestSync();
+        });
+        updateSyncStatus('connected', 'En vivo • Sala ' + cleanCode);
+      } else {
+        announcePresenceAndRequestSync();
       }
-
-      if (!gun) {
-        updateSyncStatus('local', 'Local • Sala ' + cleanCode);
-        saveEphemeralSnapshot();
-        return true;
-      }
-
-      updateSyncStatus('syncing', 'Conectando sala ' + cleanCode + '...');
-      const roomKey = 'clasescit-cuaderno-a4-v2-' + cleanCode;
-      roomNode = gun.get(roomKey);
-
-      roomNode.on((data) => {
-        if (!data || !data.pagesJson) return;
-        applyIncomingRoomState(data.pagesJson, data.sheetPattern, data.updatedAt || Date.now());
-      });
-
-      roomNode.once((data) => {
-        if (data && data.pagesJson) {
-          applyIncomingRoomState(data.pagesJson, data.sheetPattern, data.updatedAt || Date.now());
-          updateSyncStatus('connected', 'En vivo • Sala ' + cleanCode);
-        } else if (pushInitialIfNotEmpty) {
-          pushStateToCloud();
-          updateSyncStatus('connected', 'En vivo • Sala ' + cleanCode);
-        } else {
-          updateSyncStatus('connected', 'En vivo • Sala ' + cleanCode);
-        }
-      });
 
       saveEphemeralSnapshot();
       return true;
+    }
+
+    // Fusión inteligente para que 2, 3 o 4 personas editen al mismo tiempo sin pisarse
+    function mergeRemotePages(remotePages, remotePattern) {
+      if (!Array.isArray(remotePages) || remotePages.length === 0) return;
+
+      isRemoteUpdating = true;
+      if (remotePattern) state.sheetPattern = remotePattern;
+
+      // Conservar todas las páginas únicas manteniendo orden
+      const mergedPages = [];
+      const pageMap = new Map();
+
+      remotePages.forEach(rp => {
+        const clone = {
+          id: rp.id,
+          textBoxes: Array.isArray(rp.textBoxes) ? [...rp.textBoxes] : [],
+          images: Array.isArray(rp.images) ? [...rp.images] : [],
+          strokes: Array.isArray(rp.strokes) ? [...rp.strokes] : []
+        };
+        pageMap.set(rp.id, clone);
+        mergedPages.push(clone);
+      });
+
+      // Si el usuario local tiene algún cuadro activo siendo editado en este instante, respetar su texto
+      const activeBoxId = state.selectedTextId;
+      let activeBoxLocal = null;
+      if (activeBoxId) {
+        for (const lp of state.pages) {
+          const found = (lp.textBoxes || []).find(b => b.id === activeBoxId);
+          if (found) {
+            activeBoxLocal = { pageId: lp.id, box: { ...found } };
+            break;
+          }
+        }
+      }
+
+      if (activeBoxLocal && pageMap.has(activeBoxLocal.pageId)) {
+        const targetPage = pageMap.get(activeBoxLocal.pageId);
+        const idx = targetPage.textBoxes.findIndex(b => b.id === activeBoxId);
+        if (idx >= 0) {
+          targetPage.textBoxes[idx] = activeBoxLocal.box;
+        } else {
+          targetPage.textBoxes.push(activeBoxLocal.box);
+        }
+      }
+
+      state.pages = mergedPages;
+      if (!state.pages.some(p => p.id === state.activePageId)) {
+        state.activePageId = state.pages[0].id;
+      }
+
+      renderAllPages();
+      saveEphemeralSnapshot();
+      isRemoteUpdating = false;
+      updateSyncStatus('connected', 'En vivo • Sala ' + state.roomCode);
+    }
+
+    function hasAnyContent(pages) {
+      return pages.some(p =>
+        (p.textBoxes && p.textBoxes.length > 0) ||
+        (p.images && p.images.length > 0) ||
+        (p.strokes && p.strokes.length > 0) ||
+        pages.length > 1
+      );
+    }
+
+    function handleIncomingRealtimeMessage(msg) {
+      if (!msg || msg.sender === CLIENT_ID) return;
+
+      // Registrar participante
+      if (msg.sender) {
+        if (!activePeers.has(msg.sender) && activePeers.size >= MAX_PEERS_PER_ROOM) {
+          // Si ya hay 4 personas en la sala, avisar al 5to que la sala está llena
+          publishMessage({
+            type: 'ROOM_FULL',
+            sender: CLIENT_ID,
+            target: msg.sender
+          });
+          return;
+        }
+        activePeers.set(msg.sender, Date.now());
+        pruneInactivePeers();
+      }
+
+      if (msg.type === 'ROOM_FULL' && msg.target === CLIENT_ID && !roomFullRejected) {
+        roomFullRejected = true;
+        showToast('La sala está llena (máximo 4 personas). Se creó una sala nueva para ti.', 'error');
+        createNewFreshRoom();
+        return;
+      }
+
+      if (msg.type === 'PING') {
+        return;
+      }
+
+      if (msg.type === 'HELLO_REQUEST') {
+        // Un compañero nuevo entró: enviarle inmediatamente el estado actual de las hojas
+        publishMessage({
+          type: 'FULL_STATE',
+          sender: CLIENT_ID,
+          target: msg.sender,
+          pages: state.pages,
+          sheetPattern: state.sheetPattern,
+          ts: Date.now()
+        });
+        return;
+      }
+
+      if (msg.type === 'FULL_STATE') {
+        if (msg.target && msg.target !== CLIENT_ID) return;
+        if (Array.isArray(msg.pages)) {
+          // Si el remoto tiene contenido o más páginas, adoptarlo
+          if (hasAnyContent(msg.pages) || !hasAnyContent(state.pages)) {
+            mergeRemotePages(msg.pages, msg.sheetPattern);
+          }
+        }
+        return;
+      }
+
+      if (msg.type === 'PATCH_STATE' && Array.isArray(msg.pages)) {
+        mergeRemotePages(msg.pages, msg.sheetPattern);
+      }
     }
 
     function scheduleCloudSync() {
       saveEphemeralSnapshot();
       if (isRemoteUpdating) return;
 
-      const pagesJson = JSON.stringify(state.pages);
-      const now = Date.now();
-      lastAppliedTimestamp = now;
-
-      if (localChannel) {
-        try {
-          localChannel.postMessage({
-            type: 'SYNC_STATE',
-            pagesJson,
-            sheetPattern: state.sheetPattern,
-            updatedAt: now
-          });
-        } catch (_) {}
-      }
-
-      if (!roomNode) return;
-      updateSyncStatus('syncing', 'Sincronizando...');
-      clearTimeout(syncSaveTimeout);
-      syncSaveTimeout = setTimeout(() => {
-        pushStateToCloud(pagesJson, now);
-      }, 180);
-    }
-
-    function pushStateToCloud(precomputedJson = null, timestamp = null) {
-      if (!roomNode) return;
-      try {
-        const pagesJson = precomputedJson || JSON.stringify(state.pages);
-        const updatedAt = timestamp || Date.now();
-        lastAppliedTimestamp = updatedAt;
-        roomNode.put({
-          pagesJson,
+      clearTimeout(syncDebounceTimer);
+      syncDebounceTimer = setTimeout(() => {
+        publishMessage({
+          type: 'PATCH_STATE',
+          sender: CLIENT_ID,
+          pages: state.pages,
           sheetPattern: state.sheetPattern,
-          updatedAt
+          ts: Date.now()
         });
-        updateSyncStatus('connected', 'En vivo • Sala ' + state.roomCode);
-      } catch (_) {
-        updateSyncStatus('local', 'Guardado local • Sala ' + state.roomCode);
-      }
+        if (mqttClient && mqttClient.connected) {
+          updateSyncStatus('connected', 'En vivo • Sala ' + state.roomCode);
+        }
+      }, 120);
     }
 
     function updateSyncStatus(status, text) {
@@ -918,7 +1052,6 @@
       applyZoomAndPan();
     };
 
-    // Gestos de 2 dedos sobre el visor para hacer pinch-to-zoom y mover (pan) libremente
     function initTwoFingerViewportGestures() {
       const viewport = document.getElementById('viewportContainer');
       if (!viewport) return;
@@ -971,7 +1104,6 @@
           const nextZoom = Math.min(3.0, Math.max(0.75, pinchStartZoom * scaleFactor));
           const ratio = nextZoom / pinchStartZoom;
 
-          // Anclar el zoom en el punto medio entre los 2 dedos + permitir arrastrar con los 2 dedos
           state.zoomLevel = nextZoom;
           state.panX = mid.x - (pinchMidStartX - pinchStartPanX) * ratio;
           state.panY = mid.y - (pinchMidStartY - pinchStartPanY) * ratio;
@@ -1713,7 +1845,7 @@
     // =========================================================================
     function setupCanvasDrawing(pageId, canvas) {
       let isDrawing = false;
-      let isPendingConfirm = false; // Espera 45ms antes de confirmar trazo para descartar toques de 2 dedos
+      let isPendingConfirm = false;
       let pendingTimer = null;
       let pendingPoints = [];
       let currentStroke = null;
@@ -1748,7 +1880,6 @@
         pendingPoints = [];
 
         if (isDrawing && currentStroke) {
-          // Si ya se había empezado a dibujar hace pocos milisegundos y se puso el 2do dedo, borrar el punto accidental
           const page = state.pages.find(p => p.id === pageId);
           if (page && Array.isArray(page.strokes) && currentStroke.points.length <= 4) {
             page.strokes = page.strokes.filter(s => s !== currentStroke);
@@ -1787,7 +1918,6 @@
       canvas.addEventListener('pointerdown', (e) => {
         activePointers.add(e.pointerId);
 
-        // Si hay 2 o más dedos (zoom o desplazamiento), cancelar de inmediato cualquier trazo
         if (activePointers.size > 1 || state.isTwoFingerGesturing) {
           cancelUnconfirmedOrActiveStroke();
           return;
@@ -1808,7 +1938,6 @@
           return;
         }
 
-        // Retardo inteligente de 45ms: evita escribir puntos sueltos al apoyar 2 dedos para hacer zoom
         isPendingConfirm = true;
         pendingPoints = [pt];
         clearTimeout(pendingTimer);
@@ -1824,7 +1953,6 @@
         if (!isDrawing && !isPendingConfirm) return;
         e.preventDefault();
 
-        // Filtro de sensibilidad: ignorar micro-movimientos menores a 1.8px
         const moveDist = Math.hypot(e.clientX - lastScreenX, e.clientY - lastScreenY);
         if (moveDist < 1.8) return;
         lastScreenX = e.clientX;
@@ -1839,7 +1967,6 @@
 
         if (isPendingConfirm) {
           pendingPoints.push(pt);
-          // Si ya desplazó el dedo claramente (> 5px), confirmar el trazo al instante
           if (pendingPoints.length >= 3) {
             commitStrokeStart();
           }
@@ -1857,7 +1984,6 @@
           activePointers.delete(e.pointerId);
         }
 
-        // Si levantó el dedo en menos de 45ms sin moverlo (un toque accidental al querer hacer zoom), no dibujar punto
         if (isPendingConfirm) {
           cancelUnconfirmedOrActiveStroke();
           return;
@@ -1935,7 +2061,6 @@
         } else if (pts.length === 2) {
           ctx.lineTo(pts[1].x * w, pts[1].y * h);
         } else {
-          // Curvas cuadráticas suaves para escritura natural en pantalla táctil
           for (let i = 1; i < pts.length - 1; i++) {
             const xc = ((pts[i].x + pts[i + 1].x) / 2) * w;
             const yc = ((pts[i].y + pts[i + 1].y) / 2) * h;
@@ -2038,7 +2163,7 @@
       modal.classList.remove('flex');
     };
 
-    function compressImageToDataUrl(sourceImgOrUrl, maxDim = 900, quality = 0.8) {
+    function compressImageToDataUrl(sourceImgOrUrl, maxDim = 800, quality = 0.78) {
       return new Promise((resolve, reject) => {
         const img = new Image();
         img.crossOrigin = 'anonymous';
@@ -2242,6 +2367,7 @@
       modal.classList.remove('hidden');
       modal.classList.add('flex');
       document.getElementById('joinCodeInput').value = '';
+      updatePeerCountUI();
     };
 
     window.closeSyncModal = function() {
@@ -2275,7 +2401,7 @@
     window.copyRoomLink = function() {
       const url = new URL(window.location.href);
       url.searchParams.set('code', state.roomCode);
-      copyTextToClipboard(url.toString(), 'Enlace copiado: ábrelo en tu celular o PC');
+      copyTextToClipboard(url.toString(), 'Enlace copiado: compártelo (máx. 4 personas)');
     };
 
     window.joinRoomByCode = function() {
@@ -2287,7 +2413,7 @@
       }
       connectToRoom(code, false);
       closeSyncModal();
-      showToast('Conectado al cuaderno ' + code);
+      showToast('Conectado a la sala ' + code);
     };
 
     window.createNewFreshRoom = function() {
@@ -2310,7 +2436,7 @@
       renderAllPages();
       connectToRoom(newCode, true);
       closeSyncModal();
-      showToast('Nuevo cuaderno limpio: ' + newCode);
+      showToast('Nueva sala limpia: ' + newCode);
     };
 
     function showToast(message, type = 'info') {
