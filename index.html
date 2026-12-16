@@ -3,10 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Cuaderno Digital A4 — Colaborativo (Máx. 4) y PDF</title>
-
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>Cuaderno Digital A4 — Colaborativo y PDF</title>
 
   <!-- Google Fonts: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,7 +13,7 @@
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest" crossorigin="anonymous"></script>
 
-  <!-- MQTT.js sobre WebSockets seguros (sincronización instantánea multi-dispositivo sin cuentas) -->
+  <!-- MQTT.js sobre WebSockets seguros (sincronización en tiempo real hasta 4 personas) -->
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js" crossorigin="anonymous"></script>
 
   <!-- html2canvas y jsPDF para exportación exacta a PDF A4 multipágina -->
@@ -24,14 +21,33 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous"></script>
 
   <style>
+    :root {
+      --bg-app: #eef1f5;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f8fafc;
+      --bg-muted: #f1f5f9;
+      --border-color: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --primary-soft: #eef2ff;
+      --emerald: #059669;
+      --emerald-soft: #ecfdf5;
+      --emerald-border: #a7f3d0;
+      --rose: #e11d48;
+      --rose-soft: #fff1f2;
+    }
+
     * {
       box-sizing: border-box;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     }
 
     html, body {
-      background-color: #eef1f5;
-      color: #1e293b;
+      background-color: var(--bg-app);
+      color: var(--text-main);
       margin: 0;
       padding: 0;
       width: 100%;
@@ -42,21 +58,379 @@
       user-select: none;
     }
 
+    button, input, select {
+      font-family: inherit;
+      outline: none;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    svg {
+      flex-shrink: 0;
+    }
+
+    /* BARRA SUPERIOR SIEMPRE FIJA */
     #fixedTopHeader {
       position: fixed;
       top: 0;
       left: 0;
       right: 0;
       z-index: 60;
+      background: rgba(255, 255, 255, 0.97);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-color);
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
       touch-action: pan-x;
     }
 
+    .header-main-row {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 8px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--primary);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 6px rgba(79, 70, 229, 0.28);
+      flex-shrink: 0;
+    }
+
+    .brand-title-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .brand-title {
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text-main);
+      letter-spacing: -0.01em;
+    }
+
+    .peer-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid #c7d2fe;
+    }
+
+    .sync-status-row {
+      margin: 2px 0 0 0;
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+      background: #f59e0b;
+    }
+
+    .sync-dot.connected { background: #10b981; }
+    .sync-dot.local { background: #0ea5e9; }
+    .sync-dot.syncing { background: #f59e0b; }
+    .sync-dot.error { background: #f43f5e; }
+
+    /* PALETA DE HERRAMIENTAS */
+    .tools-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg-muted);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      overflow-x: auto;
+    }
+
+    .tool-btn {
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #475569;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .tool-btn:hover {
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.65);
+    }
+
+    .tool-btn.active {
+      background: #ffffff;
+      color: var(--primary);
+      font-weight: 600;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+    }
+
+    .toolbar-divider {
+      width: 1px;
+      height: 20px;
+      background: var(--border-strong);
+      margin: 0 2px;
+      flex-shrink: 0;
+    }
+
+    /* ACCIONES DERECHA */
+    .actions-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+
+    .zoom-pill {
+      display: flex;
+      align-items: center;
+      background: var(--bg-muted);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 2px;
+    }
+
+    .zoom-pill button {
+      padding: 5px 6px;
+      border-radius: 7px;
+      color: #334155;
+    }
+
+    .zoom-pill button:hover {
+      background: #ffffff;
+    }
+
+    .zoom-label {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 600;
+      color: #334155;
+      padding: 0 4px;
+    }
+
+    .btn-room-code {
+      padding: 6px 9px;
+      border-radius: 10px;
+      background: var(--bg-muted);
+      border: 1px solid var(--border-color);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .btn-room-code:hover {
+      background: #e2e8f0;
+    }
+
+    .room-code-mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: 0.06em;
+    }
+
+    .btn-new-session {
+      padding: 6px 9px;
+      border-radius: 10px;
+      background: var(--rose-soft);
+      border: 1px solid #fecdd3;
+      color: var(--rose);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .btn-new-session:hover {
+      background: #ffe4e6;
+    }
+
+    .btn-add-page {
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: var(--emerald-soft);
+      border: 1px solid var(--emerald-border);
+      color: var(--emerald);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .btn-add-page:hover {
+      background: #d1fae5;
+    }
+
+    .btn-export-pdf {
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 2px 5px rgba(79, 70, 229, 0.25);
+      white-space: nowrap;
+    }
+
+    .btn-export-pdf:hover {
+      background: var(--primary-hover);
+    }
+
+    /* SUB-BARRA CONTEXTUAL */
+    #contextualBar {
+      background: var(--bg-subtle);
+      border-top: 1px solid var(--border-color);
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: 12px;
+      overflow-x: auto;
+      min-height: 38px;
+    }
+
+    .ctx-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .ctx-chip {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .ctx-chip.active {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .ctx-swatch-dot {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      border: 1px solid #cbd5e1;
+      display: inline-block;
+    }
+
+    .ctx-pen-swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid #cbd5e1;
+    }
+
+    .ctx-pen-swatch.active {
+      transform: scale(1.12);
+      box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--primary);
+    }
+
+    .ctx-size-btn {
+      padding: 4px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      color: #334155;
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    .ctx-size-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    .ctx-width-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background: #ffffff;
+    }
+
+    .ctx-width-btn.active {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    @media (max-width: 768px) {
+      .header-main-row {
+        padding: 6px 8px;
+        gap: 6px;
+      }
+      .tools-toolbar {
+        order: 3;
+        width: 100%;
+        justify-content: space-between;
+      }
+      .actions-group {
+        order: 2;
+      }
+      .hide-mobile {
+        display: none !important;
+      }
+      #contextualBar {
+        justify-content: flex-start;
+        padding: 5px 8px;
+      }
+    }
+
+    /* VISOR INDEPENDIENTE DE LA HOJA */
     #viewportContainer {
       position: fixed;
       left: 0;
       right: 0;
       bottom: 0;
-      top: 96px;
+      top: 94px;
       overflow-y: auto;
       overflow-x: auto;
       -webkit-overflow-scrolling: touch;
@@ -77,17 +451,69 @@
       will-change: transform;
     }
 
+    #notebookWorkspace {
+      width: 100%;
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 18px 12px 24px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .page-wrapper {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .page-meta-bar {
+      width: 100%;
+      max-width: 794px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      padding: 0 4px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .page-meta-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .page-meta-btn {
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      color: #475569;
+    }
+
+    .page-meta-btn:hover {
+      background: #ffffff;
+      color: var(--text-main);
+    }
+
+    .page-meta-btn.danger:hover {
+      color: var(--rose);
+    }
+
+    /* HOJA PDF A4 EXACTA (210mm x 297mm) */
     .a4-sheet {
       position: relative;
       width: 100%;
       max-width: 794px;
       aspect-ratio: 210 / 297;
       background-color: #ffffff;
-      box-shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.12), 0 4px 10px -3px rgba(15, 23, 42, 0.06);
+      box-shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.14), 0 4px 10px -3px rgba(15, 23, 42, 0.07);
       border-radius: 4px;
       overflow: hidden;
       user-select: none;
-      transition: box-shadow 0.2s ease;
     }
 
     .sheet-pattern-dots {
@@ -117,6 +543,16 @@
       pointer-events: none;
     }
 
+    .page-footer-number {
+      position: absolute;
+      bottom: 12px;
+      right: 18px;
+      font-size: 11px;
+      color: #94a3b8;
+      pointer-events: none;
+      z-index: 10;
+    }
+
     .mode-draw .text-layer,
     .mode-draw .text-box-item,
     .mode-draw .image-box-item {
@@ -134,6 +570,7 @@
       cursor: text;
     }
 
+    /* IMÁGENES Y TEXTOS EN LA HOJA */
     .image-box-item {
       position: absolute;
       min-width: 64px;
@@ -141,7 +578,6 @@
       pointer-events: auto;
       border: 2px dashed transparent;
       border-radius: 6px;
-      transition: border-color 0.15s ease, box-shadow 0.15s ease;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -150,7 +586,7 @@
 
     .image-box-item:hover,
     .image-box-item.selected {
-      border-color: #6366f1;
+      border-color: var(--primary);
       box-shadow: 0 8px 20px rgba(79, 70, 229, 0.16);
     }
 
@@ -163,19 +599,10 @@
       display: block;
     }
 
-    .image-box-item.selected .text-box-controls {
-      display: flex;
-    }
-
-    .image-box-item.selected .resize-handle,
-    .image-box-item:hover .resize-handle {
-      display: block;
-    }
-
     .a4-sheet.drag-over-sheet {
-      outline: 3px dashed #4f46e5;
+      outline: 3px dashed var(--primary);
       outline-offset: -6px;
-      background-color: #eef2ff;
+      background-color: var(--primary-soft);
     }
 
     .text-box-item {
@@ -185,7 +612,6 @@
       pointer-events: auto;
       border: 1.5px dashed transparent;
       border-radius: 6px;
-      transition: border-color 0.15s ease, box-shadow 0.15s ease;
       display: flex;
       flex-direction: column;
     }
@@ -198,7 +624,6 @@
 
     .text-box-white-bg {
       background-color: rgba(15, 23, 42, 0.88);
-      backdrop-filter: blur(2px);
     }
 
     .text-box-content {
@@ -232,16 +657,28 @@
       align-items: center;
       gap: 6px;
       background: #1e293b;
-      color: white;
+      color: #ffffff;
       padding: 5px 8px;
       border-radius: 8px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
       z-index: 40;
       white-space: nowrap;
       touch-action: none;
     }
 
-    .text-box-item.selected .text-box-controls {
+    .text-box-controls button {
+      color: #ffffff;
+      padding: 3px 6px;
+      border-radius: 5px;
+      font-size: 11px;
+    }
+
+    .text-box-controls button:hover {
+      background: #334155;
+    }
+
+    .text-box-item.selected .text-box-controls,
+    .image-box-item.selected .text-box-controls {
       display: flex;
     }
 
@@ -254,7 +691,7 @@
       background: #3b82f6;
       border: 3px solid #ffffff;
       border-radius: 50%;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
       cursor: nwse-resize;
       display: none;
       z-index: 45;
@@ -262,8 +699,298 @@
     }
 
     .text-box-item.selected .resize-handle,
-    .text-box-item:hover .resize-handle {
+    .text-box-item:hover .resize-handle,
+    .image-box-item.selected .resize-handle,
+    .image-box-item:hover .resize-handle {
       display: block;
+    }
+
+    /* PIE DE WORKSPACE */
+    .workspace-footer {
+      width: 100%;
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 0 16px 64px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-bottom-add {
+      padding: 12px 20px;
+      border-radius: 16px;
+      background: #ffffff;
+      color: #334155;
+      border: 2px dashed var(--border-strong);
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+
+    .btn-bottom-add:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .btn-bottom-add-icon {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .workspace-hint {
+      font-size: 12px;
+      color: #64748b;
+      text-align: center;
+      max-width: 440px;
+      margin: 0;
+    }
+
+    /* MODALES OCULTOS POR DEFECTO */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(4px);
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #ffffff;
+      border-radius: 18px;
+      max-width: 440px;
+      width: 100%;
+      padding: 20px 22px;
+      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.22);
+      border: 1px solid var(--border-color);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .modal-header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .modal-icon-box {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .modal-subtitle {
+      margin: 2px 0 0 0;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .modal-close-btn {
+      padding: 6px;
+      border-radius: 8px;
+      color: #64748b;
+    }
+
+    .modal-close-btn:hover {
+      background: var(--bg-muted);
+      color: var(--text-main);
+    }
+
+    .modal-box {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .modal-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 6px;
+    }
+
+    .modal-code-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .modal-code-big {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--primary);
+      user-select: all;
+    }
+
+    .modal-btn-secondary {
+      padding: 8px 11px;
+      border-radius: 9px;
+      background: #ffffff;
+      border: 1px solid var(--border-strong);
+      color: #334155;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .modal-btn-secondary:hover {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .modal-btn-primary {
+      padding: 8px 13px;
+      border-radius: 9px;
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .modal-btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .modal-btn-danger {
+      padding: 8px 12px;
+      border-radius: 9px;
+      background: var(--rose-soft);
+      color: var(--rose);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .modal-btn-danger:hover {
+      background: #ffe4e6;
+    }
+
+    .modal-input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .modal-input {
+      flex: 1;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      font-size: 13px;
+      color: var(--text-main);
+    }
+
+    .modal-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+    }
+
+    .modal-footer-row {
+      padding-top: 12px;
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .upload-dropzone {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 16px;
+      border-radius: 12px;
+      border: 2px dashed var(--border-strong);
+      background: var(--bg-subtle);
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .upload-dropzone:hover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .hidden-file-input {
+      display: none;
+    }
+
+    .tip-banner {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 11px;
+      color: #92400e;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    /* TOASTS FLOTANTES */
+    #toastContainer {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 120;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .toast-item {
+      padding: 10px 15px;
+      border-radius: 12px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.22);
+      font-size: 12px;
+      font-weight: 500;
+      color: #ffffff;
+      background: #1e293b;
+      transition: opacity 0.25s ease;
+    }
+
+    .toast-item.error {
+      background: var(--rose);
     }
 
     .no-scrollbar::-webkit-scrollbar {
@@ -286,227 +1013,225 @@
 </head>
 <body>
 
-  <!-- BARRA SUPERIOR COMPLETAMENTE FIJA -->
-  <header id="fixedTopHeader" class="bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
-    <div class="max-w-7xl mx-auto px-2 sm:px-4 py-1.5 sm:py-2 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+  <!-- BARRA SUPERIOR SIEMPRE FIJA -->
+  <header id="fixedTopHeader">
+    <div class="header-main-row">
 
-      <!-- Marca / Estado y Contador de Participantes (Máx 4) -->
-      <div class="flex items-center gap-2">
-        <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
-          <i data-lucide="book-open" class="w-4 h-4"></i>
+      <!-- Marca + Participantes (Máx 4) -->
+      <div class="brand-group">
+        <div class="brand-icon">
+          <i data-lucide="book-open" style="width:17px;height:17px;"></i>
         </div>
-        <div class="leading-tight">
-          <div class="flex items-center gap-1.5">
-            <span class="font-bold text-slate-800 text-sm sm:text-base tracking-tight">Cuaderno A4</span>
-            <span id="peerCountBadge" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200" title="Personas conectadas en esta sala (máximo 4)">
-              <i data-lucide="users" class="w-3 h-3"></i>
+        <div>
+          <div class="brand-title-row">
+            <span class="brand-title">Cuaderno A4</span>
+            <span class="peer-badge" title="Personas conectadas en esta sala (máximo 4)">
+              <i data-lucide="users" style="width:11px;height:11px;"></i>
               <span id="peerCountText">1/4</span>
             </span>
           </div>
-          <p id="syncStatusLabel" class="text-[11px] text-slate-500 flex items-center gap-1">
-            <span id="syncDot" class="w-2 h-2 rounded-full inline-block bg-amber-400 animate-pulse"></span>
+          <p class="sync-status-row">
+            <span id="syncDot" class="sync-dot syncing"></span>
             <span id="syncText">Conectando...</span>
           </p>
         </div>
       </div>
 
-      <!-- PALETA CENTRAL DE HERRAMIENTAS: LÁPIZ AL LADO DE MOVER -->
-      <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80 order-3 sm:order-2 w-full sm:w-auto justify-between sm:justify-center overflow-x-auto no-scrollbar">
-        <button id="toolSelect" onclick="setTool('select')" class="tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all shrink-0" title="Seleccionar y mover elementos">
-          <i data-lucide="mouse-pointer-2" class="w-4 h-4"></i>
+      <!-- PALETA DE HERRAMIENTAS: LÁPIZ JUSTO AL LADO DE MOVER -->
+      <div class="tools-toolbar no-scrollbar">
+        <button id="toolSelect" onclick="setTool('select')" class="tool-btn" title="Seleccionar y mover elementos">
+          <i data-lucide="mouse-pointer-2" style="width:15px;height:15px;"></i>
           <span>Mover</span>
         </button>
 
-        <button id="toolPen" onclick="setTool('pen')" class="tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all shrink-0" title="Lápiz (1 dedo escribe, 2 dedos mueven/zoom)">
-          <i data-lucide="pen-tool" class="w-4 h-4"></i>
+        <button id="toolPen" onclick="setTool('pen')" class="tool-btn" title="Lápiz (1 dedo escribe, 2 dedos mueven/zoom)">
+          <i data-lucide="pen-tool" style="width:15px;height:15px;"></i>
           <span>Lápiz</span>
         </button>
 
-        <button id="toolText" onclick="setTool('text')" class="tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-indigo-600 shadow-sm shrink-0" title="Crear cuadro de texto">
-          <i data-lucide="type" class="w-4 h-4"></i>
+        <button id="toolText" onclick="setTool('text')" class="tool-btn active" title="Crear cuadro de texto">
+          <i data-lucide="type" style="width:15px;height:15px;"></i>
           <span>Texto</span>
         </button>
 
-        <button id="toolImage" onclick="openImageModal()" class="tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-indigo-700 hover:bg-white/80 transition-all shrink-0" title="Insertar imagen">
-          <i data-lucide="image-plus" class="w-4 h-4 text-indigo-600"></i>
+        <button id="toolImage" onclick="openImageModal()" class="tool-btn" title="Insertar imagen">
+          <i data-lucide="image-plus" style="width:15px;height:15px;color:#4f46e5;"></i>
           <span>Imagen</span>
         </button>
 
-        <button id="toolHighlighter" onclick="setTool('highlighter')" class="tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all shrink-0" title="Subrayador pastel">
-          <i data-lucide="highlighter" class="w-4 h-4"></i>
+        <button id="toolHighlighter" onclick="setTool('highlighter')" class="tool-btn" title="Subrayador pastel">
+          <i data-lucide="highlighter" style="width:15px;height:15px;"></i>
           <span>Subrayar</span>
         </button>
 
-        <button id="toolEraser" onclick="setTool('eraser')" class="tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all shrink-0" title="Borrar trazos">
-          <i data-lucide="eraser" class="w-4 h-4"></i>
+        <button id="toolEraser" onclick="setTool('eraser')" class="tool-btn" title="Borrar trazos">
+          <i data-lucide="eraser" style="width:15px;height:15px;"></i>
           <span>Borrar</span>
         </button>
 
-        <div class="h-5 w-[1px] bg-slate-300 mx-0.5 shrink-0"></div>
+        <div class="toolbar-divider"></div>
 
-        <button id="btnSheetStyle" onclick="cycleSheetPattern()" class="flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-white/70 transition-all shrink-0" title="Cambiar fondo de hoja">
-          <i data-lucide="grid" class="w-4 h-4"></i>
+        <button id="btnSheetStyle" onclick="cycleSheetPattern()" class="tool-btn" title="Cambiar fondo de hoja (lisa, puntos o rayas)">
+          <i data-lucide="grid" style="width:15px;height:15px;"></i>
         </button>
       </div>
 
-      <!-- ACCIONES DERECHA: ZOOM + CÓDIGO + NUEVA HOJA + PDF -->
-      <div class="flex items-center gap-1 sm:gap-2 order-2 sm:order-3">
-        <div class="flex items-center bg-slate-100 border border-slate-200 rounded-xl p-0.5 text-xs">
-          <button onclick="changeZoom(-0.2)" class="p-1.5 hover:bg-white rounded-lg text-slate-700" title="Alejar hoja">
-            <i data-lucide="zoom-out" class="w-3.5 h-3.5"></i>
+      <!-- ACCIONES DERECHA: ZOOM + CÓDIGO + NUEVA SESIÓN + NUEVA HOJA + PDF -->
+      <div class="actions-group">
+        <div class="zoom-pill">
+          <button onclick="changeZoom(-0.2)" title="Alejar hoja">
+            <i data-lucide="zoom-out" style="width:14px;height:14px;"></i>
           </button>
-          <button onclick="resetZoom()" id="zoomLabel" class="px-1.5 font-mono text-[11px] font-semibold text-slate-700" title="Restablecer zoom a 100%">100%</button>
-          <button onclick="changeZoom(0.2)" class="p-1.5 hover:bg-white rounded-lg text-slate-700" title="Acercar hoja">
-            <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
+          <button onclick="resetZoom()" id="zoomLabel" class="zoom-label" title="Restablecer zoom">100%</button>
+          <button onclick="changeZoom(0.2)" title="Acercar hoja">
+            <i data-lucide="zoom-in" style="width:14px;height:14px;"></i>
           </button>
         </div>
 
-        <button onclick="openSyncModal()" class="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 border border-slate-200 text-xs font-semibold transition-all" title="Código de sala para compartir (máx. 4 personas)">
-          <i data-lucide="smartphone" class="w-3.5 h-3.5 text-indigo-600"></i>
-          <span id="headerRoomCode" class="font-mono tracking-wider text-indigo-700 font-bold">------</span>
+        <button onclick="openSyncModal()" class="btn-room-code" title="Código de sala para compartir (máx. 4 personas)">
+          <i data-lucide="smartphone" style="width:14px;height:14px;"></i>
+          <span id="headerRoomCode" class="room-code-mono">------</span>
         </button>
 
-        <button onclick="addNewPage()" class="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition-all" title="Agregar nueva hoja A4">
-          <i data-lucide="plus" class="w-4 h-4"></i>
-          <span class="hidden md:inline">Hoja</span>
+        <button onclick="createNewFreshRoom()" class="btn-new-session" title="Empezar un cuaderno limpio desde cero con nuevo código">
+          <i data-lucide="rotate-ccw" style="width:13px;height:13px;"></i>
+          <span>Nueva</span>
         </button>
 
-        <button id="btnExportPdf" onclick="exportNotebookToPDF()" class="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-xs font-semibold shadow-sm transition-all">
-          <i data-lucide="download" class="w-3.5 h-3.5"></i>
-          <span class="hidden sm:inline">Exportar PDF</span>
-          <span class="sm:hidden">PDF</span>
+        <button onclick="addNewPage()" class="btn-add-page" title="Agregar nueva hoja A4">
+          <i data-lucide="plus" style="width:14px;height:14px;"></i>
+          <span class="hide-mobile">Hoja</span>
+        </button>
+
+        <button id="btnExportPdf" onclick="exportNotebookToPDF()" class="btn-export-pdf" title="Descargar todo en PDF A4">
+          <i data-lucide="download" style="width:14px;height:14px;"></i>
+          <span class="hide-mobile">Exportar PDF</span>
         </button>
       </div>
     </div>
 
-    <!-- SUB-BARRA CONTEXTUAL FIJA -->
-    <div id="contextualBar" class="bg-slate-50 border-t border-slate-200/80 px-2 sm:px-3 py-1.5 flex items-center justify-start sm:justify-center gap-2.5 text-xs overflow-x-auto no-scrollbar"></div>
+    <!-- SUB-BARRA CONTEXTUAL -->
+    <div id="contextualBar" class="no-scrollbar"></div>
   </header>
 
   <!-- VISOR INDEPENDIENTE DE LA HOJA -->
   <div id="viewportContainer">
     <div id="zoomStage">
-      <main id="notebookWorkspace" class="w-full max-w-4xl mx-auto px-2 sm:px-6 pt-4 sm:pt-8 pb-6 flex flex-col items-center gap-6 sm:gap-8"></main>
+      <main id="notebookWorkspace"></main>
 
-      <div class="w-full max-w-4xl mx-auto px-4 pb-16 flex flex-col items-center gap-3 no-export">
-        <button onclick="addNewPage()" class="group flex items-center gap-2.5 px-5 py-3 rounded-2xl bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border-2 border-dashed border-slate-300 hover:border-indigo-400 shadow-sm transition-all font-semibold text-sm">
-          <span class="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center group-hover:scale-110 transition-transform">
-            <i data-lucide="plus" class="w-4 h-4"></i>
+      <div class="workspace-footer no-export">
+        <button onclick="addNewPage()" class="btn-bottom-add">
+          <span class="btn-bottom-add-icon">
+            <i data-lucide="plus" style="width:15px;height:15px;"></i>
           </span>
           <span>Agregar nueva página A4</span>
         </button>
-        <p class="text-xs text-slate-400 text-center max-w-md">
-          Hasta <strong>4 personas</strong> pueden editar en vivo. Si pasan <strong>2 horas sin actividad</strong>, la sesión se limpia automáticamente.
+        <p class="workspace-hint">
+          Hasta <strong>4 personas</strong> pueden editar en vivo. Cada vez que abres la página principal inicia una sesión limpia nueva.
         </p>
       </div>
     </div>
   </div>
 
   <!-- MODAL DE SINCRONIZACIÓN POR CÓDIGO (MÁX. 4 PERSONAS) -->
-  <div id="syncModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-100">
-      <div class="flex items-center justify-between mb-4">
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center">
-            <i data-lucide="users" class="w-5 h-5"></i>
+  <div id="syncModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-header-left">
+          <div class="modal-icon-box">
+            <i data-lucide="users" style="width:19px;height:19px;"></i>
           </div>
           <div>
-            <h2 class="text-base font-bold text-slate-800">Colaboración en Vivo (Máx. 4)</h2>
-            <p class="text-xs text-slate-500">Conectados ahora: <strong id="modalPeerCount" class="text-indigo-600">1 de 4</strong></p>
+            <h2 class="modal-title">Colaboración en Vivo (Máx. 4)</h2>
+            <p class="modal-subtitle">Conectados ahora: <strong id="modalPeerCount" style="color:#4f46e5;">1 de 4</strong></p>
           </div>
         </div>
-        <button onclick="closeSyncModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
-          <i data-lucide="x" class="w-5 h-5"></i>
+        <button onclick="closeSyncModal()" class="modal-close-btn">
+          <i data-lucide="x" style="width:18px;height:18px;"></i>
         </button>
       </div>
 
-      <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-4">
-        <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Código de tu sala actual</label>
-        <div class="flex items-center justify-between gap-2">
-          <span id="modalRoomCodeDisplay" class="text-2xl font-mono font-bold tracking-widest text-indigo-600 select-all">------</span>
-          <div class="flex items-center gap-1.5">
-            <button onclick="copyRoomCode()" class="flex items-center gap-1 px-2.5 py-2 rounded-lg bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 text-xs font-semibold transition-all">
-              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+      <div class="modal-box">
+        <label class="modal-label">Código de tu sala actual</label>
+        <div class="modal-code-row">
+          <span id="modalRoomCodeDisplay" class="modal-code-big">------</span>
+          <div style="display:flex;gap:6px;">
+            <button onclick="copyRoomCode()" class="modal-btn-secondary">
+              <i data-lucide="copy" style="width:13px;height:13px;"></i>
               <span>Código</span>
             </button>
-            <button onclick="copyRoomLink()" class="flex items-center gap-1 px-2.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-all">
-              <i data-lucide="link" class="w-3.5 h-3.5"></i>
+            <button onclick="copyRoomLink()" class="modal-btn-primary">
+              <i data-lucide="link" style="width:13px;height:13px;"></i>
               <span>Enlace</span>
             </button>
           </div>
         </div>
-        <p class="text-[11px] text-slate-500 mt-2">
+        <p style="font-size:11px;color:#64748b;margin:8px 0 0 0;">
           Comparte el <strong>Enlace</strong> o el <strong>Código</strong> con hasta 3 compañeros más para editar juntos en tiempo real.
         </p>
       </div>
 
-      <div class="mb-4">
-        <label for="joinCodeInput" class="block text-xs font-semibold text-slate-700 mb-1.5">Unirse a la sala de otro dispositivo</label>
-        <div class="flex gap-2">
-          <input id="joinCodeInput" type="text" maxlength="8" placeholder="Ej: A7K9P2" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none font-mono uppercase text-sm font-bold tracking-widest text-slate-800">
-          <button onclick="joinRoomByCode()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition-all">
-            Conectar
-          </button>
+      <div style="margin-bottom:14px;">
+        <label for="joinCodeInput" style="display:block;font-size:12px;font-weight:600;color:#334155;margin-bottom:6px;">Unirse a la sala de otro dispositivo</label>
+        <div class="modal-input-row">
+          <input id="joinCodeInput" type="text" maxlength="8" placeholder="Ej: A7K9P2" class="modal-input room-code-mono" style="text-transform:uppercase;font-weight:700;">
+          <button onclick="joinRoomByCode()" class="modal-btn-primary">Conectar</button>
         </div>
       </div>
 
-      <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
-        <button onclick="createNewFreshRoom()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition-all">
-          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+      <div class="modal-footer-row">
+        <button onclick="createNewFreshRoom()" class="modal-btn-danger">
+          <i data-lucide="trash-2" style="width:13px;height:13px;"></i>
           <span>Cerrar y crear sala nueva</span>
         </button>
-        <button onclick="closeSyncModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
-          Listo
-        </button>
+        <button onclick="closeSyncModal()" class="modal-btn-secondary">Listo</button>
       </div>
     </div>
   </div>
 
   <!-- MODAL PARA INSERTAR IMÁGENES -->
-  <div id="imageModal" class="fixed inset-0 z-50 items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 hidden">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-100">
-      <div class="flex items-center justify-between mb-4">
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center">
-            <i data-lucide="image-plus" class="w-5 h-5"></i>
+  <div id="imageModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-header-left">
+          <div class="modal-icon-box">
+            <i data-lucide="image-plus" style="width:19px;height:19px;"></i>
           </div>
           <div>
-            <h2 class="text-base font-bold text-slate-800">Agregar Imagen al Cuaderno</h2>
-            <p class="text-xs text-slate-500">Se sincroniza con todos y se exporta en PDF</p>
+            <h2 class="modal-title">Agregar Imagen al Cuaderno</h2>
+            <p class="modal-subtitle">Se sincroniza con todos y se exporta en PDF</p>
           </div>
         </div>
-        <button onclick="closeImageModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
-          <i data-lucide="x" class="w-5 h-5"></i>
+        <button onclick="closeImageModal()" class="modal-close-btn">
+          <i data-lucide="x" style="width:18px;height:18px;"></i>
         </button>
       </div>
 
-      <div class="mb-4 flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/80 text-xs">
-        <span class="text-slate-600 font-medium">Insertar en:</span>
-        <select id="imageTargetPageSelect" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1 font-semibold text-slate-800 outline-none focus:border-indigo-500"></select>
+      <div class="modal-box" style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;">
+        <span style="font-size:12px;font-weight:600;color:#475569;">Insertar en:</span>
+        <select id="imageTargetPageSelect" class="modal-input" style="max-width:150px;padding:5px 8px;font-size:12px;font-weight:600;"></select>
       </div>
 
-      <div class="mb-4">
-        <label class="block text-xs font-semibold text-slate-700 mb-1.5">1. Desde tu galería o cámara</label>
-        <label for="imageFileInput" class="flex flex-col items-center justify-center gap-1.5 p-4 rounded-xl border-2 border-dashed border-slate-300 hover:border-indigo-400 bg-slate-50 hover:bg-indigo-50/50 cursor-pointer transition-all text-center">
-          <i data-lucide="upload-cloud" class="w-6 h-6 text-indigo-600"></i>
-          <span class="text-xs font-semibold text-slate-700">Seleccionar imagen o foto</span>
-          <span class="text-[11px] text-slate-400">PNG, JPG, WEBP • Optimización automática</span>
+      <div style="margin-bottom:14px;">
+        <label style="display:block;font-size:12px;font-weight:600;color:#334155;margin-bottom:6px;">1. Desde tu galería o cámara</label>
+        <label for="imageFileInput" class="upload-dropzone">
+          <i data-lucide="upload-cloud" style="width:22px;height:22px;color:#4f46e5;"></i>
+          <span style="font-size:12px;font-weight:600;color:#334155;">Seleccionar imagen o foto</span>
+          <span style="font-size:11px;color:#94a3b8;">PNG, JPG, WEBP • Optimización automática</span>
         </label>
-        <input id="imageFileInput" type="file" accept="image/*" multiple class="hidden" onchange="handleImageFileUpload(event)">
+        <input id="imageFileInput" type="file" accept="image/*" multiple class="hidden-file-input" onchange="handleImageFileUpload(event)">
       </div>
 
-      <div class="mb-4">
-        <label for="imageUrlInput" class="block text-xs font-semibold text-slate-700 mb-1.5">2. Desde enlace o URL de la web</label>
-        <div class="flex gap-2">
-          <input id="imageUrlInput" type="url" placeholder="https://ejemplo.com/imagen.jpg" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-xs text-slate-800">
-          <button id="btnAddImageUrl" type="button" onclick="handleImageUrlSubmit()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition-all whitespace-nowrap">
-            Insertar
-          </button>
+      <div style="margin-bottom:14px;">
+        <label for="imageUrlInput" style="display:block;font-size:12px;font-weight:600;color:#334155;margin-bottom:6px;">2. Desde enlace o URL de la web</label>
+        <div class="modal-input-row">
+          <input id="imageUrlInput" type="url" placeholder="https://ejemplo.com/imagen.jpg" class="modal-input" style="font-size:12px;">
+          <button id="btnAddImageUrl" type="button" onclick="handleImageUrlSubmit()" class="modal-btn-primary">Insertar</button>
         </div>
       </div>
 
-      <div class="bg-amber-50 border border-amber-200/80 rounded-xl p-3 text-[11px] text-amber-800 flex items-start gap-2">
-        <i data-lucide="clipboard-paste" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+      <div class="tip-banner">
+        <i data-lucide="clipboard-paste" style="width:16px;height:16px;color:#d97706;margin-top:1px;"></i>
         <div>
           <strong>En celular o PC:</strong> Selecciona una foto de tu galería arriba o pégala desde el portapapeles.
         </div>
@@ -514,20 +1239,20 @@
     </div>
   </div>
 
-  <!-- NOTIFICACIÓN TOAST FLOTANTE -->
-  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <!-- NOTIFICACIONES TOAST -->
+  <div id="toastContainer"></div>
 
   <!-- LÓGICA DE APLICACIÓN -->
   <script>
     // =========================================================================
-    // 1. PERSISTENCIA DE 2 HORAS + SINCRONIZACIÓN REAL ENTRE HASTA 4 PERSONAS
+    // 1. URL RAÍZ SIEMPRE LIMPIA + SESIÓN NUEVA AL ABRIR DESDE CERO
     // =========================================================================
-    const SESSION_TTL_MS = 2 * 60 * 60 * 1000; // 2 horas desde la última edición
-    const STORAGE_KEY = 'cuaderno_a4_collab_session_v2';
+    const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
+    const STORAGE_KEY = 'cuaderno_a4_collab_session_v5';
     const MAX_PEERS_PER_ROOM = 4;
 
     const CLIENT_ID = 'usr-' + Math.random().toString(36).slice(2, 10);
-    const activePeers = new Map(); // clientId -> lastSeenTimestamp
+    const activePeers = new Map();
 
     let mqttClient = null;
     let currentTopic = null;
@@ -605,7 +1330,14 @@
     }
     window.addEventListener('resize', syncViewportOffset);
 
-    // Guarda el estado local renovando las 2 horas cada vez que hay actividad
+    function clearStoredSession() {
+      try {
+        sessionStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (_) {}
+    }
+
+    // Guarda únicamente en sessionStorage (pestaña activa), nunca contamina futuras visitas
     function saveEphemeralSnapshot() {
       try {
         const payload = {
@@ -614,23 +1346,17 @@
           pages: state.pages,
           expiresAt: Date.now() + SESSION_TTL_MS
         };
-        const raw = JSON.stringify(payload);
-        sessionStorage.setItem(STORAGE_KEY, raw);
-        localStorage.setItem(STORAGE_KEY, raw);
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
       } catch (_) {}
     }
 
-    function restoreEphemeralSnapshot(requestedUrlCode) {
+    function restoreTabSnapshotIfReloaded() {
       try {
-        const raw = sessionStorage.getItem(STORAGE_KEY) || localStorage.getItem(STORAGE_KEY);
+        const raw = sessionStorage.getItem(STORAGE_KEY);
         if (!raw) return false;
         const parsed = JSON.parse(raw);
         if (!parsed || !parsed.expiresAt || Date.now() > parsed.expiresAt) {
-          sessionStorage.removeItem(STORAGE_KEY);
-          localStorage.removeItem(STORAGE_KEY);
-          return false;
-        }
-        if (requestedUrlCode && parsed.roomCode !== requestedUrlCode) {
+          clearStoredSession();
           return false;
         }
         if (parsed.roomCode && Array.isArray(parsed.pages) && parsed.pages.length > 0) {
@@ -644,28 +1370,35 @@
       return false;
     }
 
-    function updateUrlWithCode(code) {
+    // Deja la URL raíz limpia en la barra de direcciones (sin añadir ?code=...)
+    function cleanRootUrlInAddressBar() {
       try {
-        const url = new URL(window.location.href);
-        url.searchParams.set('code', code);
-        window.history.replaceState({}, '', url.toString());
+        if (window.location.search) {
+          const cleanUrl = window.location.origin + window.location.pathname;
+          window.history.replaceState({}, '', cleanUrl);
+        }
       } catch (_) {}
     }
 
-    // =========================================================================
-    // MOTOR COLABORATIVO EN VIVO (MQTT SOBRE WSS + FUSIÓN SIN PISAR CAMBIOS)
-    // =========================================================================
     function initRealtimeSync() {
       const urlParams = new URLSearchParams(window.location.search);
       const urlCode = (urlParams.get('code') || '').trim().toUpperCase();
 
-      const restored = restoreEphemeralSnapshot(urlCode.length >= 4 ? urlCode : null);
-      if (!restored && urlCode.length >= 4) {
+      if (urlCode.length >= 4) {
+        // Entrando por enlace compartido: conectar a esa sala y limpiar la barra de direcciones
         state.roomCode = urlCode;
+        cleanRootUrlInAddressBar();
+      } else {
+        // URL raíz limpia: si es recarga accidental de la misma pestaña dentro de 2h se conserva,
+        // pero si cerraste y abriste una pestaña nueva inicia siempre desde cero con código nuevo
+        const restored = restoreTabSnapshotIfReloaded();
+        if (!restored) {
+          clearStoredSession();
+          state.roomCode = generateRoomCode();
+        }
       }
 
       updateRoomCodeUI();
-      updateUrlWithCode(state.roomCode);
       saveEphemeralSnapshot();
 
       activePeers.clear();
@@ -673,7 +1406,7 @@
       updatePeerCountUI();
 
       connectMqttBroker();
-      connectToRoom(state.roomCode, !urlCode || restored);
+      connectToRoom(state.roomCode);
     }
 
     function connectMqttBroker() {
@@ -731,7 +1464,6 @@
 
       tryConnect(brokers[brokerIdx]);
 
-      // Latido cada 6 segundos para mantener actualizado el conteo de 1/4 a 4/4
       clearInterval(heartbeatTimer);
       heartbeatTimer = setInterval(() => {
         pruneInactivePeers();
@@ -789,14 +1521,14 @@
       }
       if (typeof BroadcastChannel === 'undefined') return;
       try {
-        localChannel = new BroadcastChannel('cuaderno-a4-v3-' + code);
+        localChannel = new BroadcastChannel('cuaderno-a4-v5-' + code);
         localChannel.onmessage = (event) => {
           if (event.data) handleIncomingRealtimeMessage(event.data);
         };
       } catch (_) {}
     }
 
-    function connectToRoom(code, isCreator = false) {
+    function connectToRoom(code) {
       const cleanCode = code.trim().toUpperCase();
       if (!cleanCode) return false;
 
@@ -805,9 +1537,8 @@
       }
 
       state.roomCode = cleanCode;
-      currentTopic = 'clasescit/cuaderno-a4/v3/' + cleanCode;
+      currentTopic = 'clasescit/cuaderno-a4/v5/' + cleanCode;
       updateRoomCodeUI();
-      updateUrlWithCode(cleanCode);
       setupLocalBroadcastChannel(cleanCode);
 
       if (mqttClient && mqttClient.connected) {
@@ -823,14 +1554,12 @@
       return true;
     }
 
-    // Fusión inteligente para que 2, 3 o 4 personas editen al mismo tiempo sin pisarse
     function mergeRemotePages(remotePages, remotePattern) {
       if (!Array.isArray(remotePages) || remotePages.length === 0) return;
 
       isRemoteUpdating = true;
       if (remotePattern) state.sheetPattern = remotePattern;
 
-      // Conservar todas las páginas únicas manteniendo orden
       const mergedPages = [];
       const pageMap = new Map();
 
@@ -845,7 +1574,6 @@
         mergedPages.push(clone);
       });
 
-      // Si el usuario local tiene algún cuadro activo siendo editado en este instante, respetar su texto
       const activeBoxId = state.selectedTextId;
       let activeBoxLocal = null;
       if (activeBoxId) {
@@ -891,10 +1619,8 @@
     function handleIncomingRealtimeMessage(msg) {
       if (!msg || msg.sender === CLIENT_ID) return;
 
-      // Registrar participante
       if (msg.sender) {
         if (!activePeers.has(msg.sender) && activePeers.size >= MAX_PEERS_PER_ROOM) {
-          // Si ya hay 4 personas en la sala, avisar al 5to que la sala está llena
           publishMessage({
             type: 'ROOM_FULL',
             sender: CLIENT_ID,
@@ -908,17 +1634,14 @@
 
       if (msg.type === 'ROOM_FULL' && msg.target === CLIENT_ID && !roomFullRejected) {
         roomFullRejected = true;
-        showToast('La sala está llena (máximo 4 personas). Se creó una sala nueva para ti.', 'error');
+        showToast('La sala está llena (máximo 4 personas). Se creó una sala nueva.', 'error');
         createNewFreshRoom();
         return;
       }
 
-      if (msg.type === 'PING') {
-        return;
-      }
+      if (msg.type === 'PING') return;
 
       if (msg.type === 'HELLO_REQUEST') {
-        // Un compañero nuevo entró: enviarle inmediatamente el estado actual de las hojas
         publishMessage({
           type: 'FULL_STATE',
           sender: CLIENT_ID,
@@ -933,7 +1656,6 @@
       if (msg.type === 'FULL_STATE') {
         if (msg.target && msg.target !== CLIENT_ID) return;
         if (Array.isArray(msg.pages)) {
-          // Si el remoto tiene contenido o más páginas, adoptarlo
           if (hasAnyContent(msg.pages) || !hasAnyContent(state.pages)) {
             mergeRemotePages(msg.pages, msg.sheetPattern);
           }
@@ -970,12 +1692,7 @@
       const label = document.getElementById('syncText');
       if (!dot || !label) return;
       label.textContent = text;
-      dot.className = 'w-2 h-2 rounded-full inline-block ' + (
-        status === 'connected' ? 'bg-emerald-500' :
-        status === 'local' ? 'bg-sky-500' :
-        status === 'syncing' ? 'bg-amber-400 animate-pulse' :
-        'bg-rose-500'
-      );
+      dot.className = 'sync-dot ' + status;
     }
 
     function updateRoomCodeUI() {
@@ -1145,11 +1862,7 @@
       Object.entries(map).forEach(([key, btnId]) => {
         const btn = document.getElementById(btnId);
         if (!btn) return;
-        if (key === tool) {
-          btn.className = 'tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-white text-indigo-600 shadow-sm shrink-0';
-        } else {
-          btn.className = 'tool-btn flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all shrink-0';
-        }
+        btn.classList.toggle('active', key === tool);
       });
 
       const isDrawMode = (tool === 'pen' || tool === 'highlighter' || tool === 'eraser');
@@ -1180,74 +1893,72 @@
 
       if (state.activeTool === 'text' || (state.activeTool === 'select' && state.selectedTextId)) {
         bar.innerHTML = `
-          <div class="flex items-center gap-1.5 shrink-0">
+          <div class="ctx-group">
             ${TEXT_COLORS.map(c => `
-              <button onclick="setTextColor('${c.value}')"
-                class="flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs font-medium transition-all ${state.textColor === c.value ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-300 bg-white text-slate-700'}">
-                <span class="w-3.5 h-3.5 rounded-full border border-slate-300" style="background-color:${c.value}"></span>
+              <button onclick="setTextColor('${c.value}')" class="ctx-chip ${state.textColor === c.value ? 'active' : ''}">
+                <span class="ctx-swatch-dot" style="background-color:${c.value}"></span>
                 <span>${c.name}</span>
               </button>
             `).join('')}
           </div>
-          <div class="h-4 w-[1px] bg-slate-300 shrink-0"></div>
-          <div class="flex items-center gap-1 shrink-0">
-            <button onclick="changeTextSize(-2)" class="px-2.5 py-1 rounded bg-white border border-slate-300 font-bold" title="Reducir tamaño">A-</button>
-            <span class="px-1.5 font-mono text-slate-700">${state.textSize}px</span>
-            <button onclick="changeTextSize(2)" class="px-2.5 py-1 rounded bg-white border border-slate-300 font-bold" title="Aumentar tamaño">A+</button>
-            <button onclick="toggleTextBold()" class="px-2.5 py-1 rounded border font-bold ${state.textBold ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-300'}" title="Negrita">B</button>
+          <div class="toolbar-divider"></div>
+          <div class="ctx-group">
+            <button onclick="changeTextSize(-2)" class="ctx-size-btn" title="Reducir tamaño">A-</button>
+            <span style="font-family:monospace;padding:0 4px;color:#334155;">${state.textSize}px</span>
+            <button onclick="changeTextSize(2)" class="ctx-size-btn" title="Aumentar tamaño">A+</button>
+            <button onclick="toggleTextBold()" class="ctx-size-btn ${state.textBold ? 'active' : ''}" title="Negrita">B</button>
           </div>
         `;
       } else if (state.activeTool === 'pen') {
         bar.innerHTML = `
-          <span class="text-slate-500 font-medium shrink-0">Lápiz:</span>
-          <div class="flex items-center gap-2 shrink-0">
+          <span style="color:#64748b;font-weight:600;flex-shrink:0;">Lápiz:</span>
+          <div class="ctx-group">
             ${PEN_COLORS.map(c => `
               <button onclick="setPenColor('${c.value}')"
-                class="w-6 h-6 rounded-full flex items-center justify-center transition-transform ${state.penColor === c.value ? 'scale-110 ring-2 ring-indigo-500 ring-offset-1' : 'opacity-85'}"
-                style="background-color:${c.value}; border: 1px solid #cbd5e1;" title="${c.name}">
+                class="ctx-pen-swatch ${state.penColor === c.value ? 'active' : ''}"
+                style="background-color:${c.value};" title="${c.name}">
               </button>
             `).join('')}
           </div>
-          <div class="h-4 w-[1px] bg-slate-300 shrink-0"></div>
-          <div class="flex items-center gap-1.5 shrink-0">
+          <div class="toolbar-divider"></div>
+          <div class="ctx-group">
             ${[1.5, 2.5, 4.5, 7].map(w => `
-              <button onclick="setPenWidth(${w})"
-                class="w-7 h-7 rounded-lg flex items-center justify-center border ${state.penWidth === w ? 'border-indigo-600 bg-indigo-50' : 'border-slate-200 bg-white'}">
-                <span class="rounded-full bg-slate-800 block" style="width:${w + 2}px; height:${w + 2}px;"></span>
+              <button onclick="setPenWidth(${w})" class="ctx-width-btn ${state.penWidth === w ? 'active' : ''}">
+                <span style="width:${w + 2}px;height:${w + 2}px;border-radius:50%;background:#1e293b;display:block;"></span>
               </button>
             `).join('')}
           </div>
-          <span class="text-[11px] text-slate-400 hidden sm:inline ml-1 shrink-0">• 1 dedo escribe, 2 dedos mueven/zoom</span>
+          <span class="hide-mobile" style="font-size:11px;color:#64748b;margin-left:4px;">• 1 dedo escribe, 2 dedos mueven/zoom</span>
         `;
       } else if (state.activeTool === 'highlighter') {
         bar.innerHTML = `
-          <div class="flex items-center gap-1.5 shrink-0">
+          <div class="ctx-group">
             ${HIGHLIGHTER_COLORS.map(c => `
               <button onclick="setHighlighterColor('${c.value}')"
-                class="flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs font-medium transition-all ${state.highlighterColor === c.value ? 'border-indigo-600 ring-1 ring-indigo-400 font-semibold text-slate-900' : 'border-slate-300 text-slate-700'}"
+                class="ctx-chip ${state.highlighterColor === c.value ? 'active' : ''}"
                 style="background-color:${c.value};">
                 <span>${c.name}</span>
               </button>
             `).join('')}
           </div>
-          <div class="h-4 w-[1px] bg-slate-300 shrink-0"></div>
-          <div class="flex items-center gap-1 shrink-0">
-            <button onclick="setHighlighterWidth(14)" class="px-2 py-1 rounded border text-xs ${state.highlighterWidth === 14 ? 'border-indigo-600 bg-indigo-50 font-semibold' : 'border-slate-200 bg-white'}">Fino</button>
-            <button onclick="setHighlighterWidth(22)" class="px-2 py-1 rounded border text-xs ${state.highlighterWidth === 22 ? 'border-indigo-600 bg-indigo-50 font-semibold' : 'border-slate-200 bg-white'}">Normal</button>
-            <button onclick="setHighlighterWidth(32)" class="px-2 py-1 rounded border text-xs ${state.highlighterWidth === 32 ? 'border-indigo-600 bg-indigo-50 font-semibold' : 'border-slate-200 bg-white'}">Ancho</button>
+          <div class="toolbar-divider"></div>
+          <div class="ctx-group">
+            <button onclick="setHighlighterWidth(14)" class="ctx-chip ${state.highlighterWidth === 14 ? 'active' : ''}">Fino</button>
+            <button onclick="setHighlighterWidth(22)" class="ctx-chip ${state.highlighterWidth === 22 ? 'active' : ''}">Normal</button>
+            <button onclick="setHighlighterWidth(32)" class="ctx-chip ${state.highlighterWidth === 32 ? 'active' : ''}">Ancho</button>
           </div>
         `;
       } else if (state.activeTool === 'eraser') {
         bar.innerHTML = `
-          <span class="text-slate-600 flex items-center gap-1.5 shrink-0">
-            <i data-lucide="eraser" class="w-4 h-4 text-rose-500"></i>
+          <span style="color:#475569;display:flex;align-items:center;gap:6px;white-space:nowrap;">
+            <i data-lucide="eraser" style="width:15px;height:15px;color:#e11d48;"></i>
             Desliza 1 dedo sobre cualquier trazo para borrarlo (2 dedos mueven la hoja).
           </span>
         `;
       } else {
         bar.innerHTML = `
-          <span class="text-slate-500 flex items-center gap-1.5 shrink-0">
-            <i data-lucide="hand" class="w-3.5 h-3.5 text-indigo-500"></i>
+          <span style="color:#64748b;display:flex;align-items:center;gap:6px;white-space:nowrap;">
+            <i data-lucide="hand" style="width:14px;height:14px;color:#4f46e5;"></i>
             Toca y arrastra cualquier texto o imagen para moverlo, o pellizca con 2 dedos para hacer zoom.
           </span>
         `;
@@ -1371,19 +2082,19 @@
 
       state.pages.forEach((page, index) => {
         const wrapper = document.createElement('div');
-        wrapper.className = 'w-full flex flex-col items-center';
+        wrapper.className = 'page-wrapper';
 
         const pageHeader = document.createElement('div');
-        pageHeader.className = 'w-full max-w-[794px] flex items-center justify-between mb-1.5 px-1 text-xs text-slate-500 no-export';
+        pageHeader.className = 'page-meta-bar no-export';
         pageHeader.innerHTML = `
-          <span class="font-semibold text-slate-600">Página ${index + 1} de ${state.pages.length} <span class="text-slate-400 font-normal">• A4</span></span>
-          <div class="flex items-center gap-2">
-            <button onclick="clearPageStrokes('${page.id}')" class="hover:text-amber-600 flex items-center gap-1 px-2 py-1 rounded hover:bg-white transition-colors" title="Borrar dibujos y subrayados">
-              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span style="font-weight:600;color:#475569;">Página ${index + 1} de ${state.pages.length} <span style="color:#94a3b8;font-weight:400;">• A4</span></span>
+          <div class="page-meta-actions">
+            <button onclick="clearPageStrokes('${page.id}')" class="page-meta-btn" title="Borrar dibujos y subrayados">
+              <i data-lucide="sparkles" style="width:13px;height:13px;"></i>
               <span>Limpiar trazos</span>
             </button>
-            <button onclick="deletePage('${page.id}')" class="hover:text-rose-600 flex items-center gap-1 px-2 py-1 rounded hover:bg-white transition-colors" title="Eliminar hoja">
-              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            <button onclick="deletePage('${page.id}')" class="page-meta-btn danger" title="Eliminar hoja">
+              <i data-lucide="trash-2" style="width:13px;height:13px;"></i>
               <span>Eliminar</span>
             </button>
           </div>
@@ -1445,7 +2156,7 @@
         textLayer.id = `text-layer-${page.id}`;
 
         const footerNum = document.createElement('div');
-        footerNum.className = 'absolute bottom-3 right-5 text-[11px] text-slate-400 pointer-events-none select-none z-10';
+        footerNum.className = 'page-footer-number';
         footerNum.textContent = `${index + 1}`;
 
         sheet.appendChild(canvas);
@@ -1545,17 +2256,17 @@
         const controls = document.createElement('div');
         controls.className = 'text-box-controls no-export';
         controls.innerHTML = `
-          <button type="button" class="drag-handle cursor-move px-2 py-1 hover:bg-slate-700 rounded flex items-center gap-1 text-xs" title="Mover imagen">
-            <i data-lucide="move" class="w-3.5 h-3.5"></i> Mover
+          <button type="button" class="drag-handle" style="cursor:move;" title="Mover imagen">
+            <i data-lucide="move" style="width:13px;height:13px;"></i> Mover
           </button>
-          <button type="button" data-action="rotate" class="p-1.5 hover:bg-slate-700 rounded" title="Rotar 90°">
-            <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+          <button type="button" data-action="rotate" title="Rotar 90°">
+            <i data-lucide="rotate-cw" style="width:13px;height:13px;"></i>
           </button>
-          <button type="button" data-action="front" class="p-1.5 hover:bg-slate-700 rounded" title="Traer al frente">
-            <i data-lucide="bring-to-front" class="w-3.5 h-3.5"></i>
+          <button type="button" data-action="front" title="Traer al frente">
+            <i data-lucide="bring-to-front" style="width:13px;height:13px;"></i>
           </button>
-          <button type="button" data-action="delete" class="p-1.5 hover:bg-rose-600 rounded text-rose-300 hover:text-white" title="Eliminar imagen">
-            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          <button type="button" data-action="delete" style="color:#fda4af;" title="Eliminar imagen">
+            <i data-lucide="trash-2" style="width:13px;height:13px;"></i>
           </button>
         `;
 
@@ -1641,15 +2352,15 @@
         const controls = document.createElement('div');
         controls.className = 'text-box-controls no-export';
         controls.innerHTML = `
-          <button type="button" class="drag-handle cursor-move px-2 py-1 hover:bg-slate-700 rounded flex items-center gap-1 text-xs" title="Arrastrar cuadro">
-            <i data-lucide="move" class="w-3.5 h-3.5"></i> Mover
+          <button type="button" class="drag-handle" style="cursor:move;" title="Arrastrar cuadro">
+            <i data-lucide="move" style="width:13px;height:13px;"></i> Mover
           </button>
-          <button type="button" data-action="color-black" class="w-5 h-5 rounded-full bg-slate-900 border border-white/60" title="Texto Negro"></button>
-          <button type="button" data-action="color-blue" class="w-5 h-5 rounded-full bg-blue-600 border border-white/60" title="Texto Azul"></button>
-          <button type="button" data-action="color-red" class="w-5 h-5 rounded-full bg-red-600 border border-white/60" title="Texto Rojo"></button>
-          <button type="button" data-action="color-white" class="w-5 h-5 rounded-full bg-white border border-slate-400" title="Texto Blanco"></button>
-          <button type="button" data-action="delete" class="p-1.5 hover:bg-rose-600 rounded text-rose-300 hover:text-white" title="Eliminar texto">
-            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          <button type="button" data-action="color-black" style="width:18px;height:18px;border-radius:50%;background:#0f172a;border:1px solid #fff;" title="Negro"></button>
+          <button type="button" data-action="color-blue" style="width:18px;height:18px;border-radius:50%;background:#2563eb;border:1px solid #fff;" title="Azul"></button>
+          <button type="button" data-action="color-red" style="width:18px;height:18px;border-radius:50%;background:#dc2626;border:1px solid #fff;" title="Rojo"></button>
+          <button type="button" data-action="color-white" style="width:18px;height:18px;border-radius:50%;background:#ffffff;border:1px solid #94a3b8;" title="Blanco"></button>
+          <button type="button" data-action="delete" style="color:#fda4af;" title="Eliminar texto">
+            <i data-lucide="trash-2" style="width:13px;height:13px;"></i>
           </button>
         `;
 
@@ -2096,7 +2807,7 @@
         document.body.classList.add('exporting-pdf');
 
         btn.disabled = true;
-        btn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>PDF...</span>`;
+        btn.innerHTML = `<i data-lucide="loader-2" style="width:14px;height:14px;"></i><span>PDF...</span>`;
         if (window.lucide) window.lucide.createIcons();
 
         const { jsPDF } = window.jspdf;
@@ -2152,15 +2863,12 @@
         `<option value="${p.id}" ${p.id === state.activePageId ? 'selected' : ''}>Página ${idx + 1}</option>`
       ).join('');
       document.getElementById('imageUrlInput').value = '';
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
+      modal.classList.add('open');
       if (window.lucide) window.lucide.createIcons();
     };
 
     window.closeImageModal = function() {
-      const modal = document.getElementById('imageModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
+      document.getElementById('imageModal').classList.remove('open');
     };
 
     function compressImageToDataUrl(sourceImgOrUrl, maxDim = 800, quality = 0.78) {
@@ -2360,20 +3068,16 @@
     });
 
     // =========================================================================
-    // 9. MODAL DE SINCRONIZACIÓN POR CÓDIGO / ENLACE
+    // 9. MODAL DE SINCRONIZACIÓN Y BOTÓN DIRECTO DE NUEVA SESIÓN LIMPIA
     // =========================================================================
     window.openSyncModal = function() {
-      const modal = document.getElementById('syncModal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
+      document.getElementById('syncModal').classList.add('open');
       document.getElementById('joinCodeInput').value = '';
       updatePeerCountUI();
     };
 
     window.closeSyncModal = function() {
-      const modal = document.getElementById('syncModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
+      document.getElementById('syncModal').classList.remove('open');
     };
 
     function copyTextToClipboard(text, successMsg) {
@@ -2399,9 +3103,9 @@
     };
 
     window.copyRoomLink = function() {
-      const url = new URL(window.location.href);
-      url.searchParams.set('code', state.roomCode);
-      copyTextToClipboard(url.toString(), 'Enlace copiado: compártelo (máx. 4 personas)');
+      const cleanBase = window.location.origin + window.location.pathname;
+      const shareUrl = `${cleanBase}?code=${state.roomCode}`;
+      copyTextToClipboard(shareUrl, 'Enlace copiado: compártelo (máx. 4 personas)');
     };
 
     window.joinRoomByCode = function() {
@@ -2411,21 +3115,20 @@
         showToast('Ingresa un código válido de 6 caracteres', 'error');
         return;
       }
-      connectToRoom(code, false);
+      connectToRoom(code);
       closeSyncModal();
       showToast('Conectado a la sala ' + code);
     };
 
     window.createNewFreshRoom = function() {
-      try {
-        sessionStorage.removeItem(STORAGE_KEY);
-        localStorage.removeItem(STORAGE_KEY);
-      } catch (_) {}
-
+      clearStoredSession();
+      cleanRootUrlInAddressBar();
       const newCode = generateRoomCode();
       const freshPageId = 'page-' + Date.now();
       state.roomCode = newCode;
       state.activePageId = freshPageId;
+      state.selectedTextId = null;
+      state.selectedImageId = null;
       state.pages = [{
         id: freshPageId,
         textBoxes: [],
@@ -2434,23 +3137,21 @@
       }];
       resetZoom();
       renderAllPages();
-      connectToRoom(newCode, true);
+      connectToRoom(newCode);
       closeSyncModal();
-      showToast('Nueva sala limpia: ' + newCode);
+      showToast('Nueva sesión limpia iniciada: ' + newCode);
     };
 
     function showToast(message, type = 'info') {
       const container = document.getElementById('toastContainer');
       const toast = document.createElement('div');
-      toast.className = `px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium text-white flex items-center gap-2 transition-all transform translate-y-0 ${
-        type === 'error' ? 'bg-rose-600' : 'bg-slate-800'
-      }`;
+      toast.className = 'toast-item' + (type === 'error' ? ' error' : '');
       toast.textContent = message;
       container.appendChild(toast);
 
       setTimeout(() => {
         toast.style.opacity = '0';
-        setTimeout(() => toast.remove(), 300);
+        setTimeout(() => toast.remove(), 250);
       }, 3000);
     }
 
