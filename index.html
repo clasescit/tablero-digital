@@ -13,7 +13,7 @@
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest" crossorigin="anonymous"></script>
 
-  <!-- MQTT.js sobre WebSockets seguros (sincronización en tiempo real hasta 4 personas) -->
+  <!-- MQTT.js sobre WebSockets seguros (sincronización en tiempo real + persistencia de sala hasta 4 personas) -->
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js" crossorigin="anonymous"></script>
 
   <!-- html2canvas y jsPDF para exportación exacta a PDF A4 multipágina -->
@@ -770,7 +770,7 @@
       font-size: 12px;
       color: #64748b;
       text-align: center;
-      max-width: 440px;
+      max-width: 460px;
       margin: 0;
     }
 
@@ -1109,7 +1109,7 @@
           </button>
         </div>
 
-        <button onclick="openSyncModal()" class="btn-room-code" title="Código de sala para compartir (máx. 4 personas)">
+        <button onclick="openSyncModal()" class="btn-room-code" title="Código de sala para compartir o continuar en otro dispositivo">
           <i data-lucide="smartphone" style="width:14px;height:14px;"></i>
           <span id="headerRoomCode" class="room-code-mono">------</span>
         </button>
@@ -1148,13 +1148,13 @@
           <span>Agregar nueva página A4</span>
         </button>
         <p class="workspace-hint">
-          Hasta <strong>4 personas</strong> pueden editar en vivo. Cada vez que abres la página principal inicia una sesión limpia nueva.
+          Hasta <strong>4 personas</strong> pueden editar en vivo. Tu sala queda guardada por 24h para continuar en otro dispositivo con su código o enlace.
         </p>
       </div>
     </div>
   </div>
 
-  <!-- MODAL DE SINCRONIZACIÓN POR CÓDIGO (MÁX. 4 PERSONAS) -->
+  <!-- MODAL DE SINCRONIZACIÓN POR CÓDIGO (MÁX. 4 PERSONAS + PERSISTENCIA DE SALA) -->
   <div id="syncModal" class="modal-backdrop">
     <div class="modal-card">
       <div class="modal-header">
@@ -1163,7 +1163,7 @@
             <i data-lucide="users" style="width:19px;height:19px;"></i>
           </div>
           <div>
-            <h2 class="modal-title">Colaboración en Vivo (Máx. 4)</h2>
+            <h2 class="modal-title">Colaboración y Continuidad (Máx. 4)</h2>
             <p class="modal-subtitle">Conectados ahora: <strong id="modalPeerCount" style="color:#4f46e5;">1 de 4</strong></p>
           </div>
         </div>
@@ -1188,12 +1188,12 @@
           </div>
         </div>
         <p style="font-size:11px;color:#64748b;margin:8px 0 0 0;">
-          Comparte el <strong>Enlace</strong> o el <strong>Código</strong> con hasta 3 compañeros más para editar juntos en tiempo real.
+          Usa este <strong>Código</strong> o <strong>Enlace</strong> para continuar en tu celular o compartir con hasta 3 personas más, incluso si cierras este dispositivo.
         </p>
       </div>
 
       <div style="margin-bottom:14px;">
-        <label for="joinCodeInput" style="display:block;font-size:12px;font-weight:600;color:#334155;margin-bottom:6px;">Unirse a la sala de otro dispositivo</label>
+        <label for="joinCodeInput" style="display:block;font-size:12px;font-weight:600;color:#334155;margin-bottom:6px;">Abrir o continuar una sala por código</label>
         <div class="modal-input-row">
           <input id="joinCodeInput" type="text" maxlength="8" placeholder="Ej: A7K9P2" class="modal-input room-code-mono" style="text-transform:uppercase;font-weight:700;">
           <button onclick="joinRoomByCode()" class="modal-btn-primary">Conectar</button>
@@ -1266,10 +1266,12 @@
   <!-- LÓGICA DE APLICACIÓN -->
   <script>
     // =========================================================================
-    // 1. URL RAÍZ SIEMPRE LIMPIA + SESIÓN NUEVA AL ABRIR DESDE CERO
+    // 1. URL RAÍZ SIEMPRE LIMPIA + PERSISTENCIA EN LA NUBE POR SALA (24H)
     // =========================================================================
     const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
-    const STORAGE_KEY = 'cuaderno_a4_collab_session_v5';
+    const ROOM_CLOUD_TTL_MS = 24 * 60 * 60 * 1000;
+    const STORAGE_KEY = 'cuaderno_a4_collab_session_v6';
+    const ROOM_ARCHIVE_PREFIX = 'cuaderno_a4_room_archive_';
     const MAX_PEERS_PER_ROOM = 4;
 
     const CLIENT_ID = 'usr-' + Math.random().toString(36).slice(2, 10);
@@ -1277,11 +1279,13 @@
 
     let mqttClient = null;
     let currentTopic = null;
+    let currentSnapshotTopic = null;
     let localChannel = null;
     let heartbeatTimer = null;
     let isRemoteUpdating = false;
     let syncDebounceTimer = null;
     let roomFullRejected = false;
+    let lastAppliedTimestamp = 0;
 
     function generateRoomCode() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -1307,6 +1311,10 @@
       textBold: false,
       textItalic: false,
       textStrike: false,
+      penColor: '#0f172a',
+      penWidth: 2.5,
+      highlighterColor: '#fef08a',
+      highlighterWidth: 22,
       selectedTextId: null,
       selectedImageId: null,
       pages: [
@@ -1340,16 +1348,6 @@
       { name: 'Verde', value: '#bbf7d0' }
     ];
 
-    function escapeHtml(str) {
-      return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;')
-        .replace(/\n/g, '<br>');
-    }
-
     function syncViewportOffset() {
       const header = document.getElementById('fixedTopHeader');
       const viewport = document.getElementById('viewportContainer');
@@ -1362,8 +1360,36 @@
     function clearStoredSession() {
       try {
         sessionStorage.removeItem(STORAGE_KEY);
-        localStorage.removeItem(STORAGE_KEY);
       } catch (_) {}
+    }
+
+    function saveRoomArchiveLocal(code, pages, sheetPattern, ts) {
+      if (!code || !Array.isArray(pages)) return;
+      try {
+        const archive = {
+          roomCode: code,
+          sheetPattern: sheetPattern || 'plain',
+          pages,
+          ts: ts || Date.now(),
+          expiresAt: Date.now() + ROOM_CLOUD_TTL_MS
+        };
+        localStorage.setItem(ROOM_ARCHIVE_PREFIX + code, JSON.stringify(archive));
+      } catch (_) {}
+    }
+
+    function loadRoomArchiveLocal(code) {
+      if (!code) return null;
+      try {
+        const raw = localStorage.getItem(ROOM_ARCHIVE_PREFIX + code);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.expiresAt || Date.now() > parsed.expiresAt) {
+          localStorage.removeItem(ROOM_ARCHIVE_PREFIX + code);
+          return null;
+        }
+        return parsed;
+      } catch (_) {}
+      return null;
     }
 
     function saveEphemeralSnapshot() {
@@ -1375,6 +1401,9 @@
           expiresAt: Date.now() + SESSION_TTL_MS
         };
         sessionStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        if (hasAnyContent(state.pages)) {
+          saveRoomArchiveLocal(state.roomCode, state.pages, state.sheetPattern, lastAppliedTimestamp || Date.now());
+        }
       } catch (_) {}
     }
 
@@ -1413,6 +1442,13 @@
 
       if (urlCode.length >= 4) {
         state.roomCode = urlCode;
+        const localSaved = loadRoomArchiveLocal(urlCode);
+        if (localSaved && Array.isArray(localSaved.pages) && localSaved.pages.length > 0) {
+          state.pages = localSaved.pages;
+          state.activePageId = localSaved.pages[0].id;
+          if (localSaved.sheetPattern) state.sheetPattern = localSaved.sheetPattern;
+          lastAppliedTimestamp = localSaved.ts || 0;
+        }
         cleanRootUrlInAddressBar();
       } else {
         const restored = restoreTabSnapshotIfReloaded();
@@ -1457,8 +1493,8 @@
 
         client.on('connect', () => {
           mqttClient = client;
-          if (currentTopic) {
-            client.subscribe(currentTopic, { qos: 0 }, () => {
+          if (currentTopic && currentSnapshotTopic) {
+            client.subscribe([currentTopic, currentSnapshotTopic], { qos: 1 }, () => {
               announcePresenceAndRequestSync();
             });
           }
@@ -1466,10 +1502,16 @@
         });
 
         client.on('message', (topic, messageBuffer) => {
-          if (topic !== currentTopic) return;
+          if (topic !== currentTopic && topic !== currentSnapshotTopic) return;
           try {
-            const msg = JSON.parse(messageBuffer.toString());
-            handleIncomingRealtimeMessage(msg);
+            const rawStr = messageBuffer.toString();
+            if (!rawStr) return;
+            const msg = JSON.parse(rawStr);
+            if (topic === currentSnapshotTopic) {
+              handleRetainedSnapshotMessage(msg);
+            } else {
+              handleIncomingRealtimeMessage(msg);
+            }
           } catch (_) {}
         });
 
@@ -1526,6 +1568,44 @@
       }
     }
 
+    // Guarda el estado retenido en el broker MQTT para que otro dispositivo pueda cargarlo incluso si este se cierra
+    function publishRetainedRoomSnapshot(ts) {
+      if (!mqttClient || !mqttClient.connected || !currentSnapshotTopic) return;
+      try {
+        const snapshotPayload = {
+          type: 'RETAINED_SNAPSHOT',
+          sender: CLIENT_ID,
+          roomCode: state.roomCode,
+          pages: state.pages,
+          sheetPattern: state.sheetPattern,
+          ts: ts || Date.now()
+        };
+        mqttClient.publish(currentSnapshotTopic, JSON.stringify(snapshotPayload), {
+          qos: 1,
+          retain: true
+        });
+      } catch (_) {}
+    }
+
+    function handleRetainedSnapshotMessage(msg) {
+      if (!msg || msg.type !== 'RETAINED_SNAPSHOT' || !Array.isArray(msg.pages)) return;
+      if (msg.sender === CLIENT_ID) return;
+
+      // Expiración automática de 24 horas para salas retenidas
+      if (msg.ts && (Date.now() - msg.ts > ROOM_CLOUD_TTL_MS)) {
+        return;
+      }
+
+      if (!hasAnyContent(msg.pages)) return;
+
+      // Si nuestra hoja local está vacía o el snapshot remoto es más reciente, restaurar desde la nube
+      if (!hasAnyContent(state.pages) || (msg.ts && msg.ts > lastAppliedTimestamp)) {
+        lastAppliedTimestamp = msg.ts || Date.now();
+        mergeRemotePages(msg.pages, msg.sheetPattern);
+        showToast('Cuaderno recuperado en sala ' + state.roomCode);
+      }
+    }
+
     function announcePresenceAndRequestSync() {
       roomFullRejected = false;
       activePeers.clear();
@@ -1545,7 +1625,7 @@
       }
       if (typeof BroadcastChannel === 'undefined') return;
       try {
-        localChannel = new BroadcastChannel('cuaderno-a4-v5-' + code);
+        localChannel = new BroadcastChannel('cuaderno-a4-v6-' + code);
         localChannel.onmessage = (event) => {
           if (event.data) handleIncomingRealtimeMessage(event.data);
         };
@@ -1556,17 +1636,21 @@
       const cleanCode = code.trim().toUpperCase();
       if (!cleanCode) return false;
 
-      if (mqttClient && mqttClient.connected && currentTopic) {
-        try { mqttClient.unsubscribe(currentTopic); } catch (_) {}
+      if (mqttClient && mqttClient.connected) {
+        const oldTopics = [currentTopic, currentSnapshotTopic].filter(Boolean);
+        if (oldTopics.length > 0) {
+          try { mqttClient.unsubscribe(oldTopics); } catch (_) {}
+        }
       }
 
       state.roomCode = cleanCode;
-      currentTopic = 'clasescit/cuaderno-a4/v5/' + cleanCode;
+      currentTopic = 'clasescit/cuaderno-a4/v6/live/' + cleanCode;
+      currentSnapshotTopic = 'clasescit/cuaderno-a4/v6/snapshot/' + cleanCode;
       updateRoomCodeUI();
       setupLocalBroadcastChannel(cleanCode);
 
       if (mqttClient && mqttClient.connected) {
-        mqttClient.subscribe(currentTopic, { qos: 0 }, () => {
+        mqttClient.subscribe([currentTopic, currentSnapshotTopic], { qos: 1 }, () => {
           announcePresenceAndRequestSync();
         });
         updateSyncStatus('connected', 'En vivo • Sala ' + cleanCode);
@@ -1666,14 +1750,16 @@
       if (msg.type === 'PING') return;
 
       if (msg.type === 'HELLO_REQUEST') {
-        publishMessage({
-          type: 'FULL_STATE',
-          sender: CLIENT_ID,
-          target: msg.sender,
-          pages: state.pages,
-          sheetPattern: state.sheetPattern,
-          ts: Date.now()
-        });
+        if (hasAnyContent(state.pages)) {
+          publishMessage({
+            type: 'FULL_STATE',
+            sender: CLIENT_ID,
+            target: msg.sender,
+            pages: state.pages,
+            sheetPattern: state.sheetPattern,
+            ts: lastAppliedTimestamp || Date.now()
+          });
+        }
         return;
       }
 
@@ -1681,6 +1767,7 @@
         if (msg.target && msg.target !== CLIENT_ID) return;
         if (Array.isArray(msg.pages)) {
           if (hasAnyContent(msg.pages) || !hasAnyContent(state.pages)) {
+            lastAppliedTimestamp = Math.max(lastAppliedTimestamp, msg.ts || Date.now());
             mergeRemotePages(msg.pages, msg.sheetPattern);
           }
         }
@@ -1688,11 +1775,14 @@
       }
 
       if (msg.type === 'PATCH_STATE' && Array.isArray(msg.pages)) {
+        lastAppliedTimestamp = Math.max(lastAppliedTimestamp, msg.ts || Date.now());
         mergeRemotePages(msg.pages, msg.sheetPattern);
       }
     }
 
     function scheduleCloudSync() {
+      const now = Date.now();
+      lastAppliedTimestamp = now;
       saveEphemeralSnapshot();
       if (isRemoteUpdating) return;
 
@@ -1703,12 +1793,13 @@
           sender: CLIENT_ID,
           pages: state.pages,
           sheetPattern: state.sheetPattern,
-          ts: Date.now()
+          ts: now
         });
+        publishRetainedRoomSnapshot(now);
         if (mqttClient && mqttClient.connected) {
           updateSyncStatus('connected', 'En vivo • Sala ' + state.roomCode);
         }
-      }, 120);
+      }, 150);
     }
 
     function updateSyncStatus(status, text) {
@@ -1993,7 +2084,6 @@
       if (window.lucide) window.lucide.createIcons();
     }
 
-    // Aplica color dentro del mismo cuadro de texto (a la selección o al texto que se escriba a continuación)
     function applyColorToActiveTextBox(color) {
       if (!state.selectedTextId) return false;
       const itemEl = document.querySelector(`[data-box-id="${state.selectedTextId}"]`);
@@ -2022,7 +2112,6 @@
         return true;
       }
 
-      // Si el cuadro tiene texto previo sin cursor activo y no tiene formato mixto, o está vacío
       const currentText = (contentEl.innerText || '').trim();
       if (currentText.length === 0) {
         foundBox.color = color;
@@ -2033,7 +2122,6 @@
         return true;
       }
 
-      // Colocar cursor al final del cuadro y preparar un span del nuevo color para seguir escribiendo
       contentEl.focus();
       const range = document.createRange();
       range.selectNodeContents(contentEl);
@@ -2051,7 +2139,6 @@
       return true;
     }
 
-    // Aplica estilo (bold, italic, strikeThrough) a la selección o al cuadro activo
     function applyRichCommandToActiveTextBox(command, stateProp) {
       if (!state.selectedTextId) return false;
       const itemEl = document.querySelector(`[data-box-id="${state.selectedTextId}"]`);
@@ -2078,7 +2165,6 @@
         return true;
       }
 
-      // Si no hay cursor dentro, alternar el estilo general del cuadro
       foundBox[stateProp] = state[stateProp];
       if (stateProp === 'bold') contentEl.style.fontWeight = foundBox.bold ? '700' : '400';
       if (stateProp === 'italic') contentEl.style.fontStyle = foundBox.italic ? 'italic' : 'normal';
@@ -2529,7 +2615,6 @@
 
         const content = document.createElement('div');
         content.className = 'text-box-content';
-        // Cuando está bloqueado con candado se sigue pudiendo editar siempre
         content.contentEditable = (state.activeTool === 'select' && !isLocked) ? 'false' : 'true';
         content.dataset.placeholder = 'Escribe aquí...';
         content.style.color = box.color;
@@ -3296,7 +3381,7 @@
     window.copyRoomLink = function() {
       const cleanBase = window.location.origin + window.location.pathname;
       const shareUrl = `${cleanBase}?code=${state.roomCode}`;
-      copyTextToClipboard(shareUrl, 'Enlace copiado: compártelo (máx. 4 personas)');
+      copyTextToClipboard(shareUrl, 'Enlace copiado: continúa en otro dispositivo (máx. 4 personas)');
     };
 
     window.joinRoomByCode = function() {
@@ -3306,6 +3391,30 @@
         showToast('Ingresa un código válido de 6 caracteres', 'error');
         return;
       }
+
+      // Reiniciar estado local antes de cargar la sala solicitada
+      const freshPageId = 'page-' + Date.now();
+      state.activePageId = freshPageId;
+      state.selectedTextId = null;
+      state.selectedImageId = null;
+      lastAppliedTimestamp = 0;
+
+      const localSaved = loadRoomArchiveLocal(code);
+      if (localSaved && Array.isArray(localSaved.pages) && localSaved.pages.length > 0) {
+        state.pages = localSaved.pages;
+        state.activePageId = localSaved.pages[0].id;
+        if (localSaved.sheetPattern) state.sheetPattern = localSaved.sheetPattern;
+        lastAppliedTimestamp = localSaved.ts || 0;
+      } else {
+        state.pages = [{
+          id: freshPageId,
+          textBoxes: [],
+          images: [],
+          strokes: []
+        }];
+      }
+
+      renderAllPages();
       connectToRoom(code);
       closeSyncModal();
       showToast('Conectado a la sala ' + code);
@@ -3320,6 +3429,7 @@
       state.activePageId = freshPageId;
       state.selectedTextId = null;
       state.selectedImageId = null;
+      lastAppliedTimestamp = 0;
       state.pages = [{
         id: freshPageId,
         textBoxes: [],
