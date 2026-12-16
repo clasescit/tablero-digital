@@ -8,7 +8,7 @@
   <!-- Google Fonts: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400;1,700&display=swap" rel="stylesheet">
 
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest" crossorigin="anonymous"></script>
@@ -381,6 +381,7 @@
       color: #334155;
       font-weight: 700;
       font-size: 12px;
+      min-width: 28px;
     }
 
     .ctx-size-btn.active {
@@ -590,6 +591,12 @@
       box-shadow: 0 8px 20px rgba(79, 70, 229, 0.16);
     }
 
+    .image-box-item.locked.selected,
+    .text-box-item.locked.selected {
+      border-color: #f59e0b;
+      border-style: solid;
+    }
+
     .image-box-item img {
       width: 100%;
       height: 100%;
@@ -644,9 +651,13 @@
       pointer-events: none;
     }
 
-    .mode-select .text-box-item {
+    .mode-select .text-box-item:not(.locked) {
       touch-action: none;
       cursor: move;
+    }
+
+    .mode-select .text-box-item.locked {
+      cursor: text;
     }
 
     .text-box-controls {
@@ -677,6 +688,16 @@
       background: #334155;
     }
 
+    .text-box-controls button.lock-active {
+      background: #f59e0b;
+      color: #0f172a;
+      font-weight: 700;
+    }
+
+    .text-box-controls button.lock-active:hover {
+      background: #fbbf24;
+    }
+
     .text-box-item.selected .text-box-controls,
     .image-box-item.selected .text-box-controls {
       display: flex;
@@ -698,10 +719,10 @@
       touch-action: none;
     }
 
-    .text-box-item.selected .resize-handle,
-    .text-box-item:hover .resize-handle,
-    .image-box-item.selected .resize-handle,
-    .image-box-item:hover .resize-handle {
+    .text-box-item:not(.locked).selected .resize-handle,
+    .text-box-item:not(.locked):hover .resize-handle,
+    .image-box-item:not(.locked).selected .resize-handle,
+    .image-box-item:not(.locked):hover .resize-handle {
       display: block;
     }
 
@@ -1284,10 +1305,8 @@
       textColor: '#0f172a',
       textSize: 16,
       textBold: false,
-      penColor: '#0f172a',
-      penWidth: 2.5,
-      highlighterColor: '#fef08a',
-      highlighterWidth: 22,
+      textItalic: false,
+      textStrike: false,
       selectedTextId: null,
       selectedImageId: null,
       pages: [
@@ -1321,6 +1340,16 @@
       { name: 'Verde', value: '#bbf7d0' }
     ];
 
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/\n/g, '<br>');
+    }
+
     function syncViewportOffset() {
       const header = document.getElementById('fixedTopHeader');
       const viewport = document.getElementById('viewportContainer');
@@ -1337,7 +1366,6 @@
       } catch (_) {}
     }
 
-    // Guarda únicamente en sessionStorage (pestaña activa), nunca contamina futuras visitas
     function saveEphemeralSnapshot() {
       try {
         const payload = {
@@ -1370,7 +1398,6 @@
       return false;
     }
 
-    // Deja la URL raíz limpia en la barra de direcciones (sin añadir ?code=...)
     function cleanRootUrlInAddressBar() {
       try {
         if (window.location.search) {
@@ -1385,12 +1412,9 @@
       const urlCode = (urlParams.get('code') || '').trim().toUpperCase();
 
       if (urlCode.length >= 4) {
-        // Entrando por enlace compartido: conectar a esa sala y limpiar la barra de direcciones
         state.roomCode = urlCode;
         cleanRootUrlInAddressBar();
       } else {
-        // URL raíz limpia: si es recarga accidental de la misma pestaña dentro de 2h se conserva,
-        // pero si cerraste y abriste una pestaña nueva inicia siempre desde cero con código nuevo
         const restored = restoreTabSnapshotIfReloaded();
         if (!restored) {
           clearStoredSession();
@@ -1842,7 +1866,7 @@
     }
 
     // =========================================================================
-    // 3. HERRAMIENTAS Y BARRA CONTEXTUAL
+    // 3. HERRAMIENTAS Y BARRA CONTEXTUAL (INCLUYE CURSIVA, TACHADO Y COLORES MIXTOS)
     // =========================================================================
     window.setTool = function(tool) {
       state.activeTool = tool;
@@ -1895,7 +1919,7 @@
         bar.innerHTML = `
           <div class="ctx-group">
             ${TEXT_COLORS.map(c => `
-              <button onclick="setTextColor('${c.value}')" class="ctx-chip ${state.textColor === c.value ? 'active' : ''}">
+              <button onmousedown="event.preventDefault()" onclick="setTextColor('${c.value}')" class="ctx-chip ${state.textColor === c.value ? 'active' : ''}">
                 <span class="ctx-swatch-dot" style="background-color:${c.value}"></span>
                 <span>${c.name}</span>
               </button>
@@ -1903,10 +1927,12 @@
           </div>
           <div class="toolbar-divider"></div>
           <div class="ctx-group">
-            <button onclick="changeTextSize(-2)" class="ctx-size-btn" title="Reducir tamaño">A-</button>
+            <button onmousedown="event.preventDefault()" onclick="changeTextSize(-2)" class="ctx-size-btn" title="Reducir tamaño">A-</button>
             <span style="font-family:monospace;padding:0 4px;color:#334155;">${state.textSize}px</span>
-            <button onclick="changeTextSize(2)" class="ctx-size-btn" title="Aumentar tamaño">A+</button>
-            <button onclick="toggleTextBold()" class="ctx-size-btn ${state.textBold ? 'active' : ''}" title="Negrita">B</button>
+            <button onmousedown="event.preventDefault()" onclick="changeTextSize(2)" class="ctx-size-btn" title="Aumentar tamaño">A+</button>
+            <button onmousedown="event.preventDefault()" onclick="toggleTextBold()" class="ctx-size-btn ${state.textBold ? 'active' : ''}" title="Negrita">B</button>
+            <button onmousedown="event.preventDefault()" onclick="toggleTextItalic()" class="ctx-size-btn ${state.textItalic ? 'active' : ''}" style="font-style:italic;" title="Cursiva">I</button>
+            <button onmousedown="event.preventDefault()" onclick="toggleTextStrike()" class="ctx-size-btn ${state.textStrike ? 'active' : ''}" style="text-decoration:line-through;" title="Tachado">S</button>
           </div>
         `;
       } else if (state.activeTool === 'pen') {
@@ -1967,9 +1993,105 @@
       if (window.lucide) window.lucide.createIcons();
     }
 
+    // Aplica color dentro del mismo cuadro de texto (a la selección o al texto que se escriba a continuación)
+    function applyColorToActiveTextBox(color) {
+      if (!state.selectedTextId) return false;
+      const itemEl = document.querySelector(`[data-box-id="${state.selectedTextId}"]`);
+      const contentEl = itemEl ? itemEl.querySelector('.text-box-content') : null;
+      if (!contentEl) return false;
+
+      let foundBox = null;
+      for (const p of state.pages) {
+        const b = p.textBoxes.find(bx => bx.id === state.selectedTextId);
+        if (b) { foundBox = b; break; }
+      }
+      if (!foundBox) return false;
+
+      const sel = window.getSelection();
+      const isFocusedInside = sel && sel.rangeCount > 0 && contentEl.contains(sel.anchorNode);
+
+      if (isFocusedInside) {
+        document.execCommand('styleWithCSS', false, true);
+        document.execCommand('foreColor', false, color);
+        foundBox.html = contentEl.innerHTML;
+        foundBox.text = contentEl.innerText;
+        if (color.toLowerCase() === '#ffffff') {
+          itemEl.classList.add('text-box-white-bg');
+        }
+        scheduleCloudSync();
+        return true;
+      }
+
+      // Si el cuadro tiene texto previo sin cursor activo y no tiene formato mixto, o está vacío
+      const currentText = (contentEl.innerText || '').trim();
+      if (currentText.length === 0) {
+        foundBox.color = color;
+        foundBox.html = '';
+        contentEl.style.color = color;
+        itemEl.classList.toggle('text-box-white-bg', color.toLowerCase() === '#ffffff');
+        scheduleCloudSync();
+        return true;
+      }
+
+      // Colocar cursor al final del cuadro y preparar un span del nuevo color para seguir escribiendo
+      contentEl.focus();
+      const range = document.createRange();
+      range.selectNodeContents(contentEl);
+      range.collapse(false);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      document.execCommand('styleWithCSS', false, true);
+      document.execCommand('foreColor', false, color);
+      foundBox.html = contentEl.innerHTML;
+      foundBox.text = contentEl.innerText;
+      if (color.toLowerCase() === '#ffffff') {
+        itemEl.classList.add('text-box-white-bg');
+      }
+      scheduleCloudSync();
+      return true;
+    }
+
+    // Aplica estilo (bold, italic, strikeThrough) a la selección o al cuadro activo
+    function applyRichCommandToActiveTextBox(command, stateProp) {
+      if (!state.selectedTextId) return false;
+      const itemEl = document.querySelector(`[data-box-id="${state.selectedTextId}"]`);
+      const contentEl = itemEl ? itemEl.querySelector('.text-box-content') : null;
+      if (!contentEl) return false;
+
+      let foundBox = null;
+      for (const p of state.pages) {
+        const b = p.textBoxes.find(bx => bx.id === state.selectedTextId);
+        if (b) { foundBox = b; break; }
+      }
+      if (!foundBox) return false;
+
+      const sel = window.getSelection();
+      const hasRangeSelection = sel && sel.rangeCount > 0 && !sel.isCollapsed && contentEl.contains(sel.anchorNode);
+      const isCaretInside = sel && sel.rangeCount > 0 && contentEl.contains(sel.anchorNode);
+
+      if (hasRangeSelection || isCaretInside) {
+        document.execCommand('styleWithCSS', false, true);
+        document.execCommand(command, false, null);
+        foundBox.html = contentEl.innerHTML;
+        foundBox.text = contentEl.innerText;
+        scheduleCloudSync();
+        return true;
+      }
+
+      // Si no hay cursor dentro, alternar el estilo general del cuadro
+      foundBox[stateProp] = state[stateProp];
+      if (stateProp === 'bold') contentEl.style.fontWeight = foundBox.bold ? '700' : '400';
+      if (stateProp === 'italic') contentEl.style.fontStyle = foundBox.italic ? 'italic' : 'normal';
+      if (stateProp === 'strike') contentEl.style.textDecoration = foundBox.strike ? 'line-through' : 'none';
+      scheduleCloudSync();
+      return true;
+    }
+
     window.setTextColor = function(color) {
       state.textColor = color;
-      if (state.selectedTextId) updateSelectedTextBox({ color });
+      if (state.selectedTextId) {
+        applyColorToActiveTextBox(color);
+      }
       renderContextualBar();
     };
 
@@ -1981,7 +2103,25 @@
 
     window.toggleTextBold = function() {
       state.textBold = !state.textBold;
-      if (state.selectedTextId) updateSelectedTextBox({ bold: state.textBold });
+      if (state.selectedTextId) {
+        applyRichCommandToActiveTextBox('bold', 'bold');
+      }
+      renderContextualBar();
+    };
+
+    window.toggleTextItalic = function() {
+      state.textItalic = !state.textItalic;
+      if (state.selectedTextId) {
+        applyRichCommandToActiveTextBox('italic', 'italic');
+      }
+      renderContextualBar();
+    };
+
+    window.toggleTextStrike = function() {
+      state.textStrike = !state.textStrike;
+      if (state.selectedTextId) {
+        applyRichCommandToActiveTextBox('strikeThrough', 'strike');
+      }
       renderContextualBar();
     };
 
@@ -2176,7 +2316,7 @@
     }
 
     // =========================================================================
-    // 5. CUADROS DE TEXTO E IMÁGENES
+    // 5. CUADROS DE TEXTO E IMÁGENES (CON CANDADO DE POSICIÓN Y COLORES MIXTOS)
     // =========================================================================
     function setupTextLayerEvents(pageId, textLayer) {
       let downX = 0;
@@ -2211,9 +2351,13 @@
           w: 0.42,
           h: 0.08,
           text: '',
+          html: '',
           color: state.textColor,
           fontSize: state.textSize,
-          bold: state.textBold
+          bold: state.textBold,
+          italic: state.textItalic,
+          strike: state.textStrike,
+          locked: false
         };
 
         const page = state.pages.find(p => p.id === pageId);
@@ -2244,8 +2388,9 @@
       page.images.forEach(imgObj => {
         const item = document.createElement('div');
         const isSelected = state.selectedImageId === imgObj.id;
+        const isLocked = !!imgObj.locked;
 
-        item.className = `image-box-item ${isSelected ? 'selected' : ''}`;
+        item.className = `image-box-item ${isSelected ? 'selected' : ''} ${isLocked ? 'locked' : ''}`;
         item.dataset.imageId = imgObj.id;
         item.style.left = (imgObj.x * 100) + '%';
         item.style.top = (imgObj.y * 100) + '%';
@@ -2256,8 +2401,11 @@
         const controls = document.createElement('div');
         controls.className = 'text-box-controls no-export';
         controls.innerHTML = `
-          <button type="button" class="drag-handle" style="cursor:move;" title="Mover imagen">
+          <button type="button" class="drag-handle" style="cursor:${isLocked ? 'not-allowed' : 'move'};opacity:${isLocked ? '0.55' : '1'};" title="${isLocked ? 'Posición bloqueada (abre el candado para mover)' : 'Mover imagen'}">
             <i data-lucide="move" style="width:13px;height:13px;"></i> Mover
+          </button>
+          <button type="button" data-action="toggle-lock" class="${isLocked ? 'lock-active' : ''}" title="${isLocked ? 'Desbloquear posición' : 'Fijar posición con candado'}">
+            <i data-lucide="${isLocked ? 'lock' : 'unlock'}" style="width:13px;height:13px;"></i>
           </button>
           <button type="button" data-action="rotate" title="Rotar 90°">
             <i data-lucide="rotate-cw" style="width:13px;height:13px;"></i>
@@ -2290,7 +2438,7 @@
             state.selectedTextId = null;
             refreshSelectionVisuals();
           }
-          if (!e.target.closest('.text-box-controls') && !e.target.classList.contains('resize-handle')) {
+          if (!imgObj.locked && !e.target.closest('.text-box-controls') && !e.target.classList.contains('resize-handle')) {
             startDragBox(e, imgObj, item, textLayer);
           }
         });
@@ -2300,7 +2448,12 @@
           const btn = e.target.closest('button');
           if (!btn) return;
           const action = btn.dataset.action;
-          if (action === 'rotate') {
+          if (action === 'toggle-lock') {
+            imgObj.locked = !imgObj.locked;
+            renderPageElements(pageId);
+            scheduleCloudSync();
+            showToast(imgObj.locked ? 'Imagen fijada en su posición' : 'Imagen desbloqueada para mover');
+          } else if (action === 'rotate') {
             imgObj.rotation = ((imgObj.rotation || 0) + 90) % 360;
             renderPageElements(pageId);
             scheduleCloudSync();
@@ -2321,12 +2474,17 @@
         dragBtn.addEventListener('pointerdown', (e) => {
           e.stopPropagation();
           e.preventDefault();
+          if (imgObj.locked) {
+            showToast('Abre el candado para mover la imagen');
+            return;
+          }
           startDragBox(e, imgObj, item, textLayer);
         });
 
         resizeHandle.addEventListener('pointerdown', (e) => {
           e.stopPropagation();
           e.preventDefault();
+          if (imgObj.locked) return;
           startResizeImageBox(e, imgObj, item, textLayer);
         });
 
@@ -2339,9 +2497,11 @@
       page.textBoxes.forEach(box => {
         const item = document.createElement('div');
         const isSelected = state.selectedTextId === box.id;
-        const isWhite = (box.color || '').toLowerCase() === '#ffffff';
+        const isLocked = !!box.locked;
+        const hasWhiteHtml = typeof box.html === 'string' && /#ffffff|rgb\(255,\s*255,\s*255\)/i.test(box.html);
+        const isWhite = (box.color || '').toLowerCase() === '#ffffff' || hasWhiteHtml;
 
-        item.className = `text-box-item ${isSelected ? 'selected' : ''} ${isWhite ? 'text-box-white-bg' : ''}`;
+        item.className = `text-box-item ${isSelected ? 'selected' : ''} ${isLocked ? 'locked' : ''} ${isWhite ? 'text-box-white-bg' : ''}`;
         item.dataset.boxId = box.id;
         item.style.left = (box.x * 100) + '%';
         item.style.top = (box.y * 100) + '%';
@@ -2352,8 +2512,11 @@
         const controls = document.createElement('div');
         controls.className = 'text-box-controls no-export';
         controls.innerHTML = `
-          <button type="button" class="drag-handle" style="cursor:move;" title="Arrastrar cuadro">
+          <button type="button" class="drag-handle" style="cursor:${isLocked ? 'not-allowed' : 'move'};opacity:${isLocked ? '0.55' : '1'};" title="${isLocked ? 'Posición bloqueada (puedes seguir editando texto)' : 'Arrastrar cuadro'}">
             <i data-lucide="move" style="width:13px;height:13px;"></i> Mover
+          </button>
+          <button type="button" data-action="toggle-lock" class="${isLocked ? 'lock-active' : ''}" title="${isLocked ? 'Desbloquear posición' : 'Fijar posición con candado'}">
+            <i data-lucide="${isLocked ? 'lock' : 'unlock'}" style="width:13px;height:13px;"></i>
           </button>
           <button type="button" data-action="color-black" style="width:18px;height:18px;border-radius:50%;background:#0f172a;border:1px solid #fff;" title="Negro"></button>
           <button type="button" data-action="color-blue" style="width:18px;height:18px;border-radius:50%;background:#2563eb;border:1px solid #fff;" title="Azul"></button>
@@ -2366,12 +2529,20 @@
 
         const content = document.createElement('div');
         content.className = 'text-box-content';
-        content.contentEditable = state.activeTool === 'select' ? 'false' : 'true';
+        // Cuando está bloqueado con candado se sigue pudiendo editar siempre
+        content.contentEditable = (state.activeTool === 'select' && !isLocked) ? 'false' : 'true';
         content.dataset.placeholder = 'Escribe aquí...';
         content.style.color = box.color;
         content.style.fontSize = box.fontSize + 'px';
         content.style.fontWeight = box.bold ? '700' : '400';
-        content.innerText = box.text;
+        content.style.fontStyle = box.italic ? 'italic' : 'normal';
+        content.style.textDecoration = box.strike ? 'line-through' : 'none';
+
+        if (box.html && box.html.trim().length > 0) {
+          content.innerHTML = box.html;
+        } else {
+          content.innerText = box.text || '';
+        }
 
         const resizeHandle = document.createElement('div');
         resizeHandle.className = 'resize-handle no-export';
@@ -2383,42 +2554,51 @@
             state.selectedImageId = null;
             state.textColor = box.color;
             state.textSize = box.fontSize;
-            state.textBold = box.bold;
+            state.textBold = !!box.bold;
+            state.textItalic = !!box.italic;
+            state.textStrike = !!box.strike;
             refreshSelectionVisuals();
             renderContextualBar();
           }
-          if (state.activeTool === 'select' && !e.target.closest('.text-box-controls') && !e.target.classList.contains('resize-handle')) {
+          if (!box.locked && state.activeTool === 'select' && !e.target.closest('.text-box-controls') && !e.target.classList.contains('resize-handle')) {
             e.preventDefault();
             startDragBox(e, box, item, textLayer);
           }
         });
 
         content.addEventListener('input', () => {
+          box.html = content.innerHTML;
           box.text = content.innerText;
           scheduleCloudSync();
         });
 
         controls.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
           e.stopPropagation();
           const btn = e.target.closest('button');
           if (!btn) return;
           const action = btn.dataset.action;
-          if (action === 'color-black') {
-            box.color = '#0f172a';
+          if (action === 'toggle-lock') {
+            box.locked = !box.locked;
             renderPageElements(pageId);
             scheduleCloudSync();
+            showToast(box.locked ? 'Cuadro fijo en su posición (puedes seguir editando)' : 'Cuadro desbloqueado para mover');
+          } else if (action === 'color-black') {
+            state.textColor = '#0f172a';
+            applyColorToActiveTextBox('#0f172a');
+            renderContextualBar();
           } else if (action === 'color-blue') {
-            box.color = '#1d4ed8';
-            renderPageElements(pageId);
-            scheduleCloudSync();
+            state.textColor = '#1d4ed8';
+            applyColorToActiveTextBox('#1d4ed8');
+            renderContextualBar();
           } else if (action === 'color-red') {
-            box.color = '#dc2626';
-            renderPageElements(pageId);
-            scheduleCloudSync();
+            state.textColor = '#dc2626';
+            applyColorToActiveTextBox('#dc2626');
+            renderContextualBar();
           } else if (action === 'color-white') {
-            box.color = '#ffffff';
-            renderPageElements(pageId);
-            scheduleCloudSync();
+            state.textColor = '#ffffff';
+            applyColorToActiveTextBox('#ffffff');
+            renderContextualBar();
           } else if (action === 'delete') {
             page.textBoxes = page.textBoxes.filter(b => b.id !== box.id);
             state.selectedTextId = null;
@@ -2431,12 +2611,17 @@
         dragBtn.addEventListener('pointerdown', (e) => {
           e.stopPropagation();
           e.preventDefault();
+          if (box.locked) {
+            showToast('Abre el candado para mover el cuadro');
+            return;
+          }
           startDragBox(e, box, item, textLayer);
         });
 
         resizeHandle.addEventListener('pointerdown', (e) => {
           e.stopPropagation();
           e.preventDefault();
+          if (box.locked) return;
           startResizeTextBox(e, pageId, box, item, textLayer);
         });
 
@@ -2451,10 +2636,12 @@
 
     function refreshSelectionVisuals() {
       document.querySelectorAll('.text-box-item').forEach(el => {
-        el.classList.toggle('selected', el.dataset.boxId === state.selectedTextId);
+        const isSel = el.dataset.boxId === state.selectedTextId;
+        const isLocked = el.classList.contains('locked');
+        el.classList.toggle('selected', isSel);
         const content = el.querySelector('.text-box-content');
         if (content) {
-          content.contentEditable = state.activeTool === 'select' ? 'false' : 'true';
+          content.contentEditable = (state.activeTool === 'select' && !isLocked) ? 'false' : 'true';
         }
       });
       document.querySelectorAll('.image-box-item').forEach(el => {
@@ -2463,6 +2650,7 @@
     }
 
     function startDragBox(startEvent, box, itemEl, layerEl) {
+      if (box.locked) return;
       const layerRect = layerEl.getBoundingClientRect();
       const startX = startEvent.clientX;
       const startY = startEvent.clientY;
@@ -2491,6 +2679,7 @@
     }
 
     function startResizeImageBox(startEvent, imgObj, itemEl, layerEl) {
+      if (imgObj.locked) return;
       const layerRect = layerEl.getBoundingClientRect();
       const startX = startEvent.clientX;
       const origW = imgObj.w;
@@ -2524,6 +2713,7 @@
     }
 
     function startResizeTextBox(startEvent, pageId, box, itemEl, layerEl) {
+      if (box.locked) return;
       const layerRect = layerEl.getBoundingClientRect();
       const startX = startEvent.clientX;
       const startY = startEvent.clientY;
@@ -2927,7 +3117,8 @@
         w: wPct,
         h: hPct,
         rotation: 0,
-        zIndex: 21 + page.images.length
+        zIndex: 21 + page.images.length,
+        locked: false
       };
 
       page.images.push(newImg);
