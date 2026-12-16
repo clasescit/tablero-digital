@@ -13,7 +13,7 @@
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest" crossorigin="anonymous"></script>
 
-  <!-- MQTT.js sobre WebSockets seguros (sincronización en tiempo real + persistencia de sala hasta 4 personas) -->
+  <!-- MQTT.js sobre WebSockets seguros -->
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js" crossorigin="anonymous"></script>
 
   <!-- html2canvas y jsPDF para exportación exacta a PDF A4 multipágina -->
@@ -70,7 +70,7 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 5px;
+      gap: 4px;
       transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
     }
 
@@ -82,91 +82,125 @@
       flex-shrink: 0;
     }
 
-    /* BARRA SUPERIOR SIEMPRE FIJA */
+    /* BARRA SUPERIOR SIEMPRE FIJA Y COMPACTA EN CELULAR */
     #fixedTopHeader {
       position: fixed;
       top: 0;
       left: 0;
       right: 0;
       z-index: 60;
-      background: rgba(255, 255, 255, 0.97);
+      background: rgba(255, 255, 255, 0.98);
       backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border-color);
-      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
       touch-action: pan-x;
     }
 
     .header-main-row {
       max-width: 1280px;
       margin: 0 auto;
-      padding: 8px 12px;
+      padding: 6px 10px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
     }
 
     .brand-group {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
+      min-width: 0;
+      flex: 1 1 auto;
     }
 
     .brand-icon {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
       background: var(--primary);
       color: #ffffff;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 2px 6px rgba(79, 70, 229, 0.28);
+      box-shadow: 0 2px 5px rgba(79, 70, 229, 0.25);
       flex-shrink: 0;
+    }
+
+    .title-meta-col {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      flex: 1;
     }
 
     .brand-title-row {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
+      min-width: 0;
     }
 
-    .brand-title {
+    .notebook-title-input {
       font-weight: 700;
-      font-size: 14px;
+      font-size: 13px;
       color: var(--text-main);
-      letter-spacing: -0.01em;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 2px 5px;
+      min-width: 90px;
+      max-width: 195px;
+      width: 100%;
+      text-overflow: ellipsis;
+      user-select: text;
+    }
+
+    .notebook-title-input:hover {
+      background: var(--bg-muted);
+      border-color: var(--border-color);
+    }
+
+    .notebook-title-input:focus {
+      background: #ffffff;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.14);
     }
 
     .peer-badge {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      padding: 2px 7px;
+      gap: 3px;
+      padding: 1px 6px;
       border-radius: 999px;
       font-size: 10px;
       font-weight: 700;
       background: var(--primary-soft);
       color: var(--primary);
       border: 1px solid #c7d2fe;
+      flex-shrink: 0;
     }
 
     .sync-status-row {
-      margin: 2px 0 0 0;
-      font-size: 11px;
+      margin: 1px 0 0 4px;
+      font-size: 10px;
       color: var(--text-muted);
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .sync-dot {
-      width: 7px;
-      height: 7px;
+      width: 6px;
+      height: 6px;
       border-radius: 50%;
       display: inline-block;
       background: #f59e0b;
+      flex-shrink: 0;
     }
 
     .sync-dot.connected { background: #10b981; }
@@ -178,17 +212,17 @@
     .tools-toolbar {
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
       background: var(--bg-muted);
-      padding: 4px;
-      border-radius: 12px;
+      padding: 3px;
+      border-radius: 10px;
       border: 1px solid var(--border-color);
       overflow-x: auto;
     }
 
     .tool-btn {
-      padding: 6px 10px;
-      border-radius: 8px;
+      padding: 5px 8px;
+      border-radius: 7px;
       font-size: 12px;
       font-weight: 500;
       color: #475569;
@@ -205,12 +239,12 @@
       background: #ffffff;
       color: var(--primary);
       font-weight: 600;
-      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
     }
 
     .toolbar-divider {
       width: 1px;
-      height: 20px;
+      height: 18px;
       background: var(--border-strong);
       margin: 0 2px;
       flex-shrink: 0;
@@ -220,8 +254,9 @@
     .actions-group {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
       flex-wrap: nowrap;
+      flex-shrink: 0;
     }
 
     .zoom-pill {
@@ -229,13 +264,13 @@
       align-items: center;
       background: var(--bg-muted);
       border: 1px solid var(--border-color);
-      border-radius: 10px;
-      padding: 2px;
+      border-radius: 9px;
+      padding: 1px;
     }
 
     .zoom-pill button {
-      padding: 5px 6px;
-      border-radius: 7px;
+      padding: 4px 5px;
+      border-radius: 6px;
       color: #334155;
     }
 
@@ -245,18 +280,18 @@
 
     .zoom-label {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 600;
       color: #334155;
-      padding: 0 4px;
+      padding: 0 3px;
     }
 
     .btn-room-code {
-      padding: 6px 9px;
-      border-radius: 10px;
+      padding: 5px 7px;
+      border-radius: 9px;
       background: var(--bg-muted);
       border: 1px solid var(--border-color);
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 700;
       color: var(--primary);
     }
@@ -267,16 +302,16 @@
 
     .room-code-mono {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.05em;
     }
 
     .btn-new-session {
-      padding: 6px 9px;
-      border-radius: 10px;
+      padding: 5px 7px;
+      border-radius: 9px;
       background: var(--rose-soft);
       border: 1px solid #fecdd3;
       color: var(--rose);
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 600;
       white-space: nowrap;
     }
@@ -286,12 +321,12 @@
     }
 
     .btn-add-page {
-      padding: 6px 10px;
-      border-radius: 10px;
+      padding: 5px 8px;
+      border-radius: 9px;
       background: var(--emerald-soft);
       border: 1px solid var(--emerald-border);
       color: var(--emerald);
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 600;
       white-space: nowrap;
     }
@@ -301,13 +336,13 @@
     }
 
     .btn-export-pdf {
-      padding: 6px 12px;
-      border-radius: 10px;
+      padding: 5px 9px;
+      border-radius: 9px;
       background: var(--primary);
       color: #ffffff;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 600;
-      box-shadow: 0 2px 5px rgba(79, 70, 229, 0.25);
+      box-shadow: 0 2px 5px rgba(79, 70, 229, 0.22);
       white-space: nowrap;
     }
 
@@ -315,34 +350,34 @@
       background: var(--primary-hover);
     }
 
-    /* SUB-BARRA CONTEXTUAL */
+    /* SUB-BARRA CONTEXTUAL COMPACTA */
     #contextualBar {
       background: var(--bg-subtle);
       border-top: 1px solid var(--border-color);
-      padding: 6px 12px;
+      padding: 4px 10px;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 10px;
+      gap: 8px;
       font-size: 12px;
       overflow-x: auto;
-      min-height: 38px;
+      min-height: 34px;
     }
 
     .ctx-group {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       flex-shrink: 0;
     }
 
     .ctx-chip {
-      padding: 4px 10px;
+      padding: 3px 9px;
       border-radius: 999px;
       border: 1px solid var(--border-strong);
       background: #ffffff;
       color: #334155;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 500;
     }
 
@@ -354,34 +389,35 @@
     }
 
     .ctx-swatch-dot {
-      width: 13px;
-      height: 13px;
+      width: 12px;
+      height: 12px;
       border-radius: 50%;
       border: 1px solid #cbd5e1;
       display: inline-block;
     }
 
     .ctx-pen-swatch {
-      width: 24px;
-      height: 24px;
+      width: 22px;
+      height: 22px;
       border-radius: 50%;
       border: 2px solid #cbd5e1;
+      flex-shrink: 0;
     }
 
     .ctx-pen-swatch.active {
       transform: scale(1.12);
-      box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--primary);
+      box-shadow: 0 0 0 2px #ffffff, 0 0 0 3.5px var(--primary);
     }
 
     .ctx-size-btn {
-      padding: 4px 9px;
-      border-radius: 7px;
+      padding: 3px 8px;
+      border-radius: 6px;
       border: 1px solid var(--border-strong);
       background: #ffffff;
       color: #334155;
       font-weight: 700;
-      font-size: 12px;
-      min-width: 28px;
+      font-size: 11px;
+      min-width: 26px;
     }
 
     .ctx-size-btn.active {
@@ -391,9 +427,9 @@
     }
 
     .ctx-width-btn {
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
       border: 1px solid var(--border-color);
       background: #ffffff;
     }
@@ -403,25 +439,53 @@
       background: var(--primary-soft);
     }
 
+    /* AJUSTE RESPONSIVO COMPACTO PARA CELULARES */
     @media (max-width: 768px) {
       .header-main-row {
-        padding: 6px 8px;
-        gap: 6px;
+        padding: 4px 6px;
+        gap: 4px;
+      }
+      .brand-icon {
+        width: 26px;
+        height: 26px;
+        border-radius: 7px;
+      }
+      .notebook-title-input {
+        font-size: 12px;
+        max-width: 118px;
+        padding: 1px 4px;
+      }
+      .sync-status-row {
+        font-size: 9.5px;
       }
       .tools-toolbar {
         order: 3;
         width: 100%;
         justify-content: space-between;
+        padding: 2px 3px;
+      }
+      .tool-btn {
+        padding: 4px 6px;
+        font-size: 11px;
       }
       .actions-group {
         order: 2;
+        gap: 3px;
+      }
+      .zoom-pill button {
+        padding: 3px 4px;
+      }
+      .btn-room-code, .btn-new-session, .btn-add-page, .btn-export-pdf {
+        padding: 4px 6px;
+        font-size: 10.5px;
       }
       .hide-mobile {
         display: none !important;
       }
       #contextualBar {
         justify-content: flex-start;
-        padding: 5px 8px;
+        padding: 3px 6px;
+        min-height: 31px;
       }
     }
 
@@ -442,25 +506,68 @@
       touch-action: none;
     }
 
-    #zoomStage {
+    /* BANNER DISCRETO DE ÚLTIMOS 3 CUADERNOS (5 DÍAS) AL INICIAR DESDE CERO */
+    #recentNotebooksBar {
       width: 100%;
-      min-height: 100%;
-      display: flex;
+      max-width: 794px;
+      margin: 12px auto 0 auto;
+      padding: 8px 12px;
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+      display: none;
       flex-direction: column;
+      gap: 6px;
+    }
+
+    #recentNotebooksBar.visible {
+      display: flex;
+    }
+
+    .recent-bar-header {
+      display: flex;
       align-items: center;
-      transform-origin: 0 0;
-      will-change: transform;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .recent-chips-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .recent-notebook-chip {
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-strong);
+      color: var(--text-main);
+      font-size: 11px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .recent-notebook-chip:hover {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
     }
 
     #notebookWorkspace {
       width: 100%;
       max-width: 860px;
       margin: 0 auto;
-      padding: 18px 12px 24px 12px;
+      padding: 14px 10px 24px 10px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 24px;
+      gap: 22px;
     }
 
     .page-wrapper {
@@ -468,6 +575,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
+      overflow: hidden;
     }
 
     .page-meta-bar {
@@ -476,22 +584,22 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 6px;
+      margin-bottom: 5px;
       padding: 0 4px;
-      font-size: 12px;
+      font-size: 11px;
       color: var(--text-muted);
     }
 
     .page-meta-actions {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
     }
 
     .page-meta-btn {
-      padding: 4px 8px;
+      padding: 3px 7px;
       border-radius: 6px;
-      font-size: 12px;
+      font-size: 11px;
       color: #475569;
     }
 
@@ -504,7 +612,7 @@
       color: var(--rose);
     }
 
-    /* HOJA PDF A4 EXACTA (210mm x 297mm) */
+    /* HOJA PDF A4 EXACTA (210mm x 297mm) CON ZOOM INDIVIDUAL EN LA HOJA ACTIVA */
     .a4-sheet {
       position: relative;
       width: 100%;
@@ -515,6 +623,12 @@
       border-radius: 4px;
       overflow: hidden;
       user-select: none;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+
+    .a4-sheet.active-editing-sheet {
+      outline: 2px solid rgba(79, 70, 229, 0.25);
     }
 
     .sheet-pattern-dots {
@@ -739,8 +853,8 @@
     }
 
     .btn-bottom-add {
-      padding: 12px 20px;
-      border-radius: 16px;
+      padding: 11px 18px;
+      border-radius: 14px;
       background: #ffffff;
       color: #334155;
       border: 2px dashed var(--border-strong);
@@ -756,8 +870,8 @@
     }
 
     .btn-bottom-add-icon {
-      width: 26px;
-      height: 26px;
+      width: 24px;
+      height: 24px;
       border-radius: 50%;
       background: var(--primary);
       color: #ffffff;
@@ -767,10 +881,10 @@
     }
 
     .workspace-hint {
-      font-size: 12px;
+      font-size: 11.5px;
       color: #64748b;
       text-align: center;
-      max-width: 460px;
+      max-width: 480px;
       margin: 0;
     }
 
@@ -799,13 +913,15 @@
       padding: 20px 22px;
       box-shadow: 0 20px 40px rgba(15, 23, 42, 0.22);
       border: 1px solid var(--border-color);
+      max-height: 90vh;
+      overflow-y: auto;
     }
 
     .modal-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
 
     .modal-header-left {
@@ -815,9 +931,9 @@
     }
 
     .modal-icon-box {
-      width: 38px;
-      height: 38px;
-      border-radius: 11px;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
       background: var(--primary-soft);
       color: var(--primary);
       display: flex;
@@ -853,8 +969,8 @@
       background: var(--bg-subtle);
       border: 1px solid var(--border-color);
       border-radius: 12px;
-      padding: 14px;
-      margin-bottom: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
     }
 
     .modal-label {
@@ -876,7 +992,7 @@
 
     .modal-code-big {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 24px;
+      font-size: 22px;
       font-weight: 700;
       letter-spacing: 0.12em;
       color: var(--primary);
@@ -884,7 +1000,7 @@
     }
 
     .modal-btn-secondary {
-      padding: 8px 11px;
+      padding: 7px 10px;
       border-radius: 9px;
       background: #ffffff;
       border: 1px solid var(--border-strong);
@@ -899,7 +1015,7 @@
     }
 
     .modal-btn-primary {
-      padding: 8px 13px;
+      padding: 7px 12px;
       border-radius: 9px;
       background: var(--primary);
       color: #ffffff;
@@ -912,7 +1028,7 @@
     }
 
     .modal-btn-danger {
-      padding: 8px 12px;
+      padding: 7px 11px;
       border-radius: 9px;
       background: var(--rose-soft);
       color: var(--rose);
@@ -931,7 +1047,7 @@
 
     .modal-input {
       flex: 1;
-      padding: 9px 12px;
+      padding: 8px 11px;
       border-radius: 10px;
       border: 1px solid var(--border-strong);
       font-size: 13px;
@@ -958,7 +1074,7 @@
       align-items: center;
       justify-content: center;
       gap: 6px;
-      padding: 16px;
+      padding: 15px;
       border-radius: 12px;
       border: 2px dashed var(--border-strong);
       background: var(--bg-subtle);
@@ -1030,6 +1146,10 @@
       border-color: transparent !important;
       box-shadow: none !important;
     }
+    .exporting-pdf .a4-sheet {
+      transform: none !important;
+      outline: none !important;
+    }
   </style>
 </head>
 <body>
@@ -1038,16 +1158,16 @@
   <header id="fixedTopHeader">
     <div class="header-main-row">
 
-      <!-- Marca + Participantes (Máx 4) -->
+      <!-- Marca + Nombre editable del cuaderno + Participantes -->
       <div class="brand-group">
         <div class="brand-icon">
-          <i data-lucide="book-open" style="width:17px;height:17px;"></i>
+          <i data-lucide="book-open" style="width:16px;height:16px;"></i>
         </div>
-        <div>
+        <div class="title-meta-col">
           <div class="brand-title-row">
-            <span class="brand-title">Cuaderno A4</span>
+            <input id="notebookTitleInput" type="text" maxlength="60" value="Cuaderno A4" placeholder="Nombre del cuaderno..." class="notebook-title-input" title="Haz clic para cambiar el nombre del cuaderno y del PDF" oninput="handleNotebookTitleChange(this.value)">
             <span class="peer-badge" title="Personas conectadas en esta sala (máximo 4)">
-              <i data-lucide="users" style="width:11px;height:11px;"></i>
+              <i data-lucide="users" style="width:10px;height:10px;"></i>
               <span id="peerCountText">1/4</span>
             </span>
           </div>
@@ -1061,72 +1181,72 @@
       <!-- PALETA DE HERRAMIENTAS: LÁPIZ JUSTO AL LADO DE MOVER -->
       <div class="tools-toolbar no-scrollbar">
         <button id="toolSelect" onclick="setTool('select')" class="tool-btn" title="Seleccionar y mover elementos">
-          <i data-lucide="mouse-pointer-2" style="width:15px;height:15px;"></i>
+          <i data-lucide="mouse-pointer-2" style="width:14px;height:14px;"></i>
           <span>Mover</span>
         </button>
 
-        <button id="toolPen" onclick="setTool('pen')" class="tool-btn" title="Lápiz (1 dedo escribe, 2 dedos mueven/zoom)">
-          <i data-lucide="pen-tool" style="width:15px;height:15px;"></i>
+        <button id="toolPen" onclick="setTool('pen')" class="tool-btn" title="Lápiz (1 dedo escribe, 2 dedos mueven/zoom en esta hoja)">
+          <i data-lucide="pen-tool" style="width:14px;height:14px;"></i>
           <span>Lápiz</span>
         </button>
 
         <button id="toolText" onclick="setTool('text')" class="tool-btn active" title="Crear cuadro de texto">
-          <i data-lucide="type" style="width:15px;height:15px;"></i>
+          <i data-lucide="type" style="width:14px;height:14px;"></i>
           <span>Texto</span>
         </button>
 
         <button id="toolImage" onclick="openImageModal()" class="tool-btn" title="Insertar imagen">
-          <i data-lucide="image-plus" style="width:15px;height:15px;color:#4f46e5;"></i>
+          <i data-lucide="image-plus" style="width:14px;height:14px;color:#4f46e5;"></i>
           <span>Imagen</span>
         </button>
 
         <button id="toolHighlighter" onclick="setTool('highlighter')" class="tool-btn" title="Subrayador pastel">
-          <i data-lucide="highlighter" style="width:15px;height:15px;"></i>
+          <i data-lucide="highlighter" style="width:14px;height:14px;"></i>
           <span>Subrayar</span>
         </button>
 
-        <button id="toolEraser" onclick="setTool('eraser')" class="tool-btn" title="Borrar trazos">
-          <i data-lucide="eraser" style="width:15px;height:15px;"></i>
+        <button id="toolEraser" onclick="setTool('eraser')" class="tool-btn" title="Borrar trazos (3 grosores)">
+          <i data-lucide="eraser" style="width:14px;height:14px;"></i>
           <span>Borrar</span>
         </button>
 
         <div class="toolbar-divider"></div>
 
         <button id="btnSheetStyle" onclick="cycleSheetPattern()" class="tool-btn" title="Cambiar fondo de hoja (lisa, puntos o rayas)">
-          <i data-lucide="grid" style="width:15px;height:15px;"></i>
+          <i data-lucide="grid" style="width:14px;height:14px;"></i>
         </button>
       </div>
 
       <!-- ACCIONES DERECHA: ZOOM + CÓDIGO + NUEVA SESIÓN + NUEVA HOJA + PDF -->
       <div class="actions-group">
         <div class="zoom-pill">
-          <button onclick="changeZoom(-0.2)" title="Alejar hoja">
-            <i data-lucide="zoom-out" style="width:14px;height:14px;"></i>
+          <button onclick="changeZoom(-0.2)" title="Alejar hoja actual">
+            <i data-lucide="zoom-out" style="width:13px;height:13px;"></i>
           </button>
-          <button onclick="resetZoom()" id="zoomLabel" class="zoom-label" title="Restablecer zoom">100%</button>
-          <button onclick="changeZoom(0.2)" title="Acercar hoja">
-            <i data-lucide="zoom-in" style="width:14px;height:14px;"></i>
+          <button onclick="resetZoom()" id="zoomLabel" class="zoom-label" title="Restablecer zoom de la hoja actual">100%</button>
+          <button onclick="changeZoom(0.2)" title="Acercar hoja actual">
+            <i data-lucide="zoom-in" style="width:13px;height:13px;"></i>
           </button>
         </div>
 
         <button onclick="openSyncModal()" class="btn-room-code" title="Código de sala para compartir o continuar en otro dispositivo">
-          <i data-lucide="smartphone" style="width:14px;height:14px;"></i>
+          <i data-lucide="smartphone" style="width:13px;height:13px;"></i>
           <span id="headerRoomCode" class="room-code-mono">------</span>
         </button>
 
         <button onclick="createNewFreshRoom()" class="btn-new-session" title="Empezar un cuaderno limpio desde cero con nuevo código">
-          <i data-lucide="rotate-ccw" style="width:13px;height:13px;"></i>
+          <i data-lucide="rotate-ccw" style="width:12px;height:12px;"></i>
           <span>Nueva</span>
         </button>
 
         <button onclick="addNewPage()" class="btn-add-page" title="Agregar nueva hoja A4">
-          <i data-lucide="plus" style="width:14px;height:14px;"></i>
+          <i data-lucide="plus" style="width:13px;height:13px;"></i>
           <span class="hide-mobile">Hoja</span>
         </button>
 
-        <button id="btnExportPdf" onclick="exportNotebookToPDF()" class="btn-export-pdf" title="Descargar todo en PDF A4">
-          <i data-lucide="download" style="width:14px;height:14px;"></i>
-          <span class="hide-mobile">Exportar PDF</span>
+        <button id="btnExportPdf" onclick="exportNotebookToPDF()" class="btn-export-pdf" title="Descargar todo en PDF A4 con el nombre del cuaderno">
+          <i data-lucide="download" style="width:13px;height:13px;"></i>
+          <span class="hide-mobile">PDF</span>
         </button>
       </div>
     </div>
@@ -1137,30 +1257,37 @@
 
   <!-- VISOR INDEPENDIENTE DE LA HOJA -->
   <div id="viewportContainer">
-    <div id="zoomStage">
-      <main id="notebookWorkspace"></main>
-
-      <div class="workspace-footer no-export">
-        <button onclick="addNewPage()" class="btn-bottom-add">
-          <span class="btn-bottom-add-icon">
-            <i data-lucide="plus" style="width:15px;height:15px;"></i>
-          </span>
-          <span>Agregar nueva página A4</span>
-        </button>
-        <p class="workspace-hint">
-          Hasta <strong>4 personas</strong> pueden editar en vivo. Tu sala queda guardada por 24h para continuar en otro dispositivo con su código o enlace.
-        </p>
+    <!-- ÚLTIMOS 3 CUADERNOS (5 DÍAS) AL ABRIR UN CUADERNO NUEVO DESDE CERO -->
+    <div id="recentNotebooksBar" class="no-export">
+      <div class="recent-bar-header">
+        <span>Últimos cuadernos (disponibles por 5 días):</span>
+        <button onclick="hideRecentBar()" style="color:#64748b;font-size:11px;padding:2px 6px;">Ocultar</button>
       </div>
+      <div id="recentNotebooksList" class="recent-chips-row"></div>
+    </div>
+
+    <main id="notebookWorkspace"></main>
+
+    <div class="workspace-footer no-export">
+      <button onclick="addNewPage()" class="btn-bottom-add">
+        <span class="btn-bottom-add-icon">
+          <i data-lucide="plus" style="width:14px;height:14px;"></i>
+        </span>
+        <span>Agregar nueva página A4</span>
+      </button>
+      <p class="workspace-hint">
+        Hasta <strong>4 personas</strong> pueden editar en vivo. Tus cambios se guardan en la sala para continuar en otro dispositivo usando su código o enlace.
+      </p>
     </div>
   </div>
 
-  <!-- MODAL DE SINCRONIZACIÓN POR CÓDIGO (MÁX. 4 PERSONAS + PERSISTENCIA DE SALA) -->
+  <!-- MODAL DE SINCRONIZACIÓN POR CÓDIGO (MÁX. 4 PERSONAS + PERSISTENCIA + HISTORIAL 3 RECIENTES) -->
   <div id="syncModal" class="modal-backdrop">
     <div class="modal-card">
       <div class="modal-header">
         <div class="modal-header-left">
           <div class="modal-icon-box">
-            <i data-lucide="users" style="width:19px;height:19px;"></i>
+            <i data-lucide="users" style="width:18px;height:18px;"></i>
           </div>
           <div>
             <h2 class="modal-title">Colaboración y Continuidad (Máx. 4)</h2>
@@ -1192,12 +1319,17 @@
         </p>
       </div>
 
-      <div style="margin-bottom:14px;">
+      <div style="margin-bottom:12px;">
         <label for="joinCodeInput" style="display:block;font-size:12px;font-weight:600;color:#334155;margin-bottom:6px;">Abrir o continuar una sala por código</label>
         <div class="modal-input-row">
           <input id="joinCodeInput" type="text" maxlength="8" placeholder="Ej: A7K9P2" class="modal-input room-code-mono" style="text-transform:uppercase;font-weight:700;">
           <button onclick="joinRoomByCode()" class="modal-btn-primary">Conectar</button>
         </div>
+      </div>
+
+      <div id="modalRecentContainer" class="modal-box" style="display:none;">
+        <label class="modal-label">Últimos 3 cuadernos (expiran en 5 días)</label>
+        <div id="modalRecentList" style="display:flex;flex-direction:column;gap:6px;"></div>
       </div>
 
       <div class="modal-footer-row">
@@ -1216,7 +1348,7 @@
       <div class="modal-header">
         <div class="modal-header-left">
           <div class="modal-icon-box">
-            <i data-lucide="image-plus" style="width:19px;height:19px;"></i>
+            <i data-lucide="image-plus" style="width:18px;height:18px;"></i>
           </div>
           <div>
             <h2 class="modal-title">Agregar Imagen al Cuaderno</h2>
@@ -1266,12 +1398,13 @@
   <!-- LÓGICA DE APLICACIÓN -->
   <script>
     // =========================================================================
-    // 1. URL RAÍZ SIEMPRE LIMPIA + PERSISTENCIA EN LA NUBE POR SALA (24H)
+    // 1. PERSISTENCIA EN LA NUBE (MQTT RETAINED + RESPALDO HTTP) + ÚLTIMOS 3 (5 DÍAS)
     // =========================================================================
     const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
-    const ROOM_CLOUD_TTL_MS = 24 * 60 * 60 * 1000;
-    const STORAGE_KEY = 'cuaderno_a4_collab_session_v6';
-    const ROOM_ARCHIVE_PREFIX = 'cuaderno_a4_room_archive_';
+    const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
+    const STORAGE_KEY = 'cuaderno_a4_collab_session_v7';
+    const RECENT_LIST_KEY = 'cuaderno_a4_recent_3_notebooks_v7';
+    const ROOM_ARCHIVE_PREFIX = 'cuaderno_a4_room_archive_v7_';
     const MAX_PEERS_PER_ROOM = 4;
 
     const CLIENT_ID = 'usr-' + Math.random().toString(36).slice(2, 10);
@@ -1286,6 +1419,7 @@
     let syncDebounceTimer = null;
     let roomFullRejected = false;
     let lastAppliedTimestamp = 0;
+    let hasUnsavedPdfChanges = false;
 
     function generateRoomCode() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -1299,20 +1433,25 @@
     const initialPageId = 'page-' + Date.now();
     const state = {
       roomCode: generateRoomCode(),
+      notebookTitle: 'Cuaderno A4',
       activeTool: 'text',
       activePageId: initialPageId,
       sheetPattern: 'plain',
-      zoomLevel: 1,
-      panX: 0,
-      panY: 0,
+      // Zoom individual por página para hacer zoom solo en la hoja donde editas
+      pageViews: {
+        [initialPageId]: { zoom: 1, panX: 0, panY: 0 }
+      },
       isTwoFingerGesturing: false,
       textColor: '#0f172a',
       textSize: 16,
       textBold: false,
       textItalic: false,
       textStrike: false,
+      // 7 colores pedidos para el lápiz
       penColor: '#0f172a',
       penWidth: 2.5,
+      // 3 grosores para el borrador coincidentes con la escala del lápiz
+      eraserWidth: 2.5,
       highlighterColor: '#fef08a',
       highlighterWidth: 22,
       selectedTextId: null,
@@ -1334,11 +1473,15 @@
       { name: 'Blanco', value: '#ffffff' }
     ];
 
+    // 7 colores pedidos: negro, azul, rojo, verde, púrpura, fucsia, amarillo
     const PEN_COLORS = [
       { name: 'Negro', value: '#0f172a' },
       { name: 'Azul', value: '#1d4ed8' },
       { name: 'Rojo', value: '#dc2626' },
-      { name: 'Verde', value: '#15803d' }
+      { name: 'Verde', value: '#15803d' },
+      { name: 'Púrpura', value: '#7e22ce' },
+      { name: 'Fucsia', value: '#db2777' },
+      { name: 'Amarillo', value: '#eab308' }
     ];
 
     const HIGHLIGHTER_COLORS = [
@@ -1347,6 +1490,31 @@
       { name: 'Rosa', value: '#fbcfe8' },
       { name: 'Verde', value: '#bbf7d0' }
     ];
+
+    // 3 grosores de borrador que coinciden con los del lápiz
+    const ERASER_WIDTHS = [
+      { label: 'Fino', width: 1.5, dot: 4 },
+      { label: 'Medio', width: 2.5, dot: 6 },
+      { label: 'Grueso', width: 4.5, dot: 9 }
+    ];
+
+    // =========================================================================
+    // AVISO ANTES DE SALIR SI HAY CAMBIOS SIN EXPORTAR A PDF
+    // =========================================================================
+    window.addEventListener('beforeunload', (e) => {
+      if (hasUnsavedPdfChanges && hasAnyContent(state.pages)) {
+        const msg = 'Tienes cambios en el cuaderno que aún no has descargado en PDF. ¿Deseas salir sin guardar el PDF?';
+        e.preventDefault();
+        e.returnValue = msg;
+        return msg;
+      }
+    });
+
+    function markDirtyForPdf() {
+      if (hasAnyContent(state.pages)) {
+        hasUnsavedPdfChanges = true;
+      }
+    }
 
     function syncViewportOffset() {
       const header = document.getElementById('fixedTopHeader');
@@ -1357,23 +1525,133 @@
     }
     window.addEventListener('resize', syncViewportOffset);
 
+    // =========================================================================
+    // GESTIÓN DE ÚLTIMOS 3 CUADERNOS (5 DÍAS DE RETENCIÓN)
+    // =========================================================================
+    function getValidRecentNotebooks() {
+      try {
+        const raw = localStorage.getItem(RECENT_LIST_KEY);
+        if (!raw) return [];
+        const list = JSON.parse(raw);
+        if (!Array.isArray(list)) return [];
+        const now = Date.now();
+        const valid = list.filter(item => item && item.roomCode && item.expiresAt && now < item.expiresAt);
+        if (valid.length !== list.length) {
+          localStorage.setItem(RECENT_LIST_KEY, JSON.stringify(valid.slice(0, 3)));
+        }
+        return valid.slice(0, 3);
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function registerRecentNotebook(code, title) {
+      if (!code || !hasAnyContent(state.pages)) return;
+      try {
+        const now = Date.now();
+        const currentList = getValidRecentNotebooks().filter(item => item.roomCode !== code);
+        currentList.unshift({
+          roomCode: code,
+          title: (title || 'Cuaderno A4').trim() || 'Cuaderno A4',
+          updatedAt: now,
+          expiresAt: now + FIVE_DAYS_MS
+        });
+        localStorage.setItem(RECENT_LIST_KEY, JSON.stringify(currentList.slice(0, 3)));
+      } catch (_) {}
+    }
+
+    function formatRelativeTime(ts) {
+      const diffMin = Math.max(1, Math.round((Date.now() - ts) / 60000));
+      if (diffMin < 60) return `hace ${diffMin} min`;
+      const diffH = Math.round(diffMin / 60);
+      if (diffH < 24) return `hace ${diffH} h`;
+      const diffD = Math.round(diffH / 24);
+      return `hace ${diffD} d`;
+    }
+
+    function renderRecentNotebooksUI(showTopBar) {
+      const recents = getValidRecentNotebooks().filter(r => r.roomCode !== state.roomCode);
+      const topBar = document.getElementById('recentNotebooksBar');
+      const topList = document.getElementById('recentNotebooksList');
+      const modalContainer = document.getElementById('modalRecentContainer');
+      const modalList = document.getElementById('modalRecentList');
+
+      if (topBar && topList) {
+        if (showTopBar && recents.length > 0) {
+          topList.innerHTML = recents.map(r => `
+            <button type="button" onclick="openRecentNotebook('${r.roomCode}')" class="recent-notebook-chip" title="Recuperar este cuaderno">
+              <i data-lucide="file-text" style="width:12px;height:12px;color:#4f46e5;"></i>
+              <span>${escapeSimpleText(r.title)}</span>
+              <span class="room-code-mono" style="color:#4f46e5;">(${r.roomCode})</span>
+              <span style="color:#94a3b8;font-weight:400;">• ${formatRelativeTime(r.updatedAt)}</span>
+            </button>
+          `).join('');
+          topBar.classList.add('visible');
+        } else {
+          topBar.classList.remove('visible');
+        }
+      }
+
+      if (modalContainer && modalList) {
+        if (recents.length > 0) {
+          modalContainer.style.display = 'block';
+          modalList.innerHTML = recents.map(r => `
+            <button type="button" onclick="openRecentNotebook('${r.roomCode}')" class="recent-notebook-chip" style="justify-content:space-between;width:100%;">
+              <span style="display:inline-flex;align-items:center;gap:6px;">
+                <i data-lucide="file-text" style="width:13px;height:13px;color:#4f46e5;"></i>
+                <span>${escapeSimpleText(r.title)}</span>
+              </span>
+              <span class="room-code-mono" style="color:#4f46e5;">${r.roomCode} • ${formatRelativeTime(r.updatedAt)}</span>
+            </button>
+          `).join('');
+        } else {
+          modalContainer.style.display = 'none';
+        }
+      }
+
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    window.hideRecentBar = function() {
+      const topBar = document.getElementById('recentNotebooksBar');
+      if (topBar) topBar.classList.remove('visible');
+    };
+
+    window.openRecentNotebook = function(code) {
+      hideRecentBar();
+      closeSyncModal();
+      loadRoomByCodeInternal(code);
+    };
+
+    function escapeSimpleText(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
     function clearStoredSession() {
       try {
         sessionStorage.removeItem(STORAGE_KEY);
       } catch (_) {}
     }
 
-    function saveRoomArchiveLocal(code, pages, sheetPattern, ts) {
+    function saveRoomArchiveLocal(code, title, pages, sheetPattern, ts) {
       if (!code || !Array.isArray(pages)) return;
       try {
         const archive = {
           roomCode: code,
+          notebookTitle: title || 'Cuaderno A4',
           sheetPattern: sheetPattern || 'plain',
           pages,
           ts: ts || Date.now(),
-          expiresAt: Date.now() + ROOM_CLOUD_TTL_MS
+          expiresAt: Date.now() + FIVE_DAYS_MS
         };
         localStorage.setItem(ROOM_ARCHIVE_PREFIX + code, JSON.stringify(archive));
+        if (hasAnyContent(pages)) {
+          registerRecentNotebook(code, title);
+        }
       } catch (_) {}
     }
 
@@ -1396,13 +1674,15 @@
       try {
         const payload = {
           roomCode: state.roomCode,
+          notebookTitle: state.notebookTitle,
           sheetPattern: state.sheetPattern,
           pages: state.pages,
+          ts: lastAppliedTimestamp || Date.now(),
           expiresAt: Date.now() + SESSION_TTL_MS
         };
         sessionStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
         if (hasAnyContent(state.pages)) {
-          saveRoomArchiveLocal(state.roomCode, state.pages, state.sheetPattern, lastAppliedTimestamp || Date.now());
+          saveRoomArchiveLocal(state.roomCode, state.notebookTitle, state.pages, state.sheetPattern, lastAppliedTimestamp || Date.now());
         }
       } catch (_) {}
     }
@@ -1418,8 +1698,10 @@
         }
         if (parsed.roomCode && Array.isArray(parsed.pages) && parsed.pages.length > 0) {
           state.roomCode = parsed.roomCode;
+          state.notebookTitle = parsed.notebookTitle || 'Cuaderno A4';
           state.pages = parsed.pages;
           state.activePageId = parsed.pages[0].id;
+          lastAppliedTimestamp = parsed.ts || 0;
           if (parsed.sheetPattern) state.sheetPattern = parsed.sheetPattern;
           return true;
         }
@@ -1436,15 +1718,35 @@
       } catch (_) {}
     }
 
+    // =========================================================================
+    // RESPALDO DE ESTADO EN LA NUBE (NPOINT / KV + MQTT RETAINED) PARA CONTINUIDAD
+    // =========================================================================
+    function syncTitleUI() {
+      const input = document.getElementById('notebookTitleInput');
+      if (input && input.value !== state.notebookTitle) {
+        input.value = state.notebookTitle || 'Cuaderno A4';
+      }
+      document.title = (state.notebookTitle || 'Cuaderno A4') + ' — Cuaderno Digital A4';
+    }
+
+    window.handleNotebookTitleChange = function(newTitle) {
+      state.notebookTitle = newTitle;
+      document.title = (newTitle.trim() || 'Cuaderno A4') + ' — Cuaderno Digital A4';
+      markDirtyForPdf();
+      scheduleCloudSync();
+    };
+
     function initRealtimeSync() {
       const urlParams = new URLSearchParams(window.location.search);
       const urlCode = (urlParams.get('code') || '').trim().toUpperCase();
+      let startedFreshFromRoot = false;
 
       if (urlCode.length >= 4) {
         state.roomCode = urlCode;
         const localSaved = loadRoomArchiveLocal(urlCode);
         if (localSaved && Array.isArray(localSaved.pages) && localSaved.pages.length > 0) {
           state.pages = localSaved.pages;
+          state.notebookTitle = localSaved.notebookTitle || 'Cuaderno A4';
           state.activePageId = localSaved.pages[0].id;
           if (localSaved.sheetPattern) state.sheetPattern = localSaved.sheetPattern;
           lastAppliedTimestamp = localSaved.ts || 0;
@@ -1455,11 +1757,15 @@
         if (!restored) {
           clearStoredSession();
           state.roomCode = generateRoomCode();
+          state.notebookTitle = 'Cuaderno A4';
+          startedFreshFromRoot = true;
         }
       }
 
+      syncTitleUI();
       updateRoomCodeUI();
       saveEphemeralSnapshot();
+      renderRecentNotebooksUI(startedFreshFromRoot);
 
       activePeers.clear();
       activePeers.set(CLIENT_ID, Date.now());
@@ -1568,7 +1874,6 @@
       }
     }
 
-    // Guarda el estado retenido en el broker MQTT para que otro dispositivo pueda cargarlo incluso si este se cierra
     function publishRetainedRoomSnapshot(ts) {
       if (!mqttClient || !mqttClient.connected || !currentSnapshotTopic) return;
       try {
@@ -1576,6 +1881,7 @@
           type: 'RETAINED_SNAPSHOT',
           sender: CLIENT_ID,
           roomCode: state.roomCode,
+          notebookTitle: state.notebookTitle,
           pages: state.pages,
           sheetPattern: state.sheetPattern,
           ts: ts || Date.now()
@@ -1591,18 +1897,16 @@
       if (!msg || msg.type !== 'RETAINED_SNAPSHOT' || !Array.isArray(msg.pages)) return;
       if (msg.sender === CLIENT_ID) return;
 
-      // Expiración automática de 24 horas para salas retenidas
-      if (msg.ts && (Date.now() - msg.ts > ROOM_CLOUD_TTL_MS)) {
+      if (msg.ts && (Date.now() - msg.ts > FIVE_DAYS_MS)) {
         return;
       }
 
-      if (!hasAnyContent(msg.pages)) return;
+      if (!hasAnyContent(msg.pages) && (!msg.notebookTitle || msg.notebookTitle === 'Cuaderno A4')) return;
 
-      // Si nuestra hoja local está vacía o el snapshot remoto es más reciente, restaurar desde la nube
       if (!hasAnyContent(state.pages) || (msg.ts && msg.ts > lastAppliedTimestamp)) {
         lastAppliedTimestamp = msg.ts || Date.now();
-        mergeRemotePages(msg.pages, msg.sheetPattern);
-        showToast('Cuaderno recuperado en sala ' + state.roomCode);
+        mergeRemotePages(msg.pages, msg.sheetPattern, msg.notebookTitle);
+        showToast('Cuaderno sincronizado: ' + (state.notebookTitle || state.roomCode));
       }
     }
 
@@ -1625,7 +1929,7 @@
       }
       if (typeof BroadcastChannel === 'undefined') return;
       try {
-        localChannel = new BroadcastChannel('cuaderno-a4-v6-' + code);
+        localChannel = new BroadcastChannel('cuaderno-a4-v7-' + code);
         localChannel.onmessage = (event) => {
           if (event.data) handleIncomingRealtimeMessage(event.data);
         };
@@ -1644,8 +1948,8 @@
       }
 
       state.roomCode = cleanCode;
-      currentTopic = 'clasescit/cuaderno-a4/v6/live/' + cleanCode;
-      currentSnapshotTopic = 'clasescit/cuaderno-a4/v6/snapshot/' + cleanCode;
+      currentTopic = 'clasescit/cuaderno-a4/v7/live/' + cleanCode;
+      currentSnapshotTopic = 'clasescit/cuaderno-a4/v7/snapshot/' + cleanCode;
       updateRoomCodeUI();
       setupLocalBroadcastChannel(cleanCode);
 
@@ -1662,11 +1966,15 @@
       return true;
     }
 
-    function mergeRemotePages(remotePages, remotePattern) {
+    function mergeRemotePages(remotePages, remotePattern, remoteTitle) {
       if (!Array.isArray(remotePages) || remotePages.length === 0) return;
 
       isRemoteUpdating = true;
       if (remotePattern) state.sheetPattern = remotePattern;
+      if (typeof remoteTitle === 'string' && remoteTitle.trim()) {
+        state.notebookTitle = remoteTitle;
+        syncTitleUI();
+      }
 
       const mergedPages = [];
       const pageMap = new Map();
@@ -1755,6 +2063,7 @@
             type: 'FULL_STATE',
             sender: CLIENT_ID,
             target: msg.sender,
+            notebookTitle: state.notebookTitle,
             pages: state.pages,
             sheetPattern: state.sheetPattern,
             ts: lastAppliedTimestamp || Date.now()
@@ -1768,7 +2077,7 @@
         if (Array.isArray(msg.pages)) {
           if (hasAnyContent(msg.pages) || !hasAnyContent(state.pages)) {
             lastAppliedTimestamp = Math.max(lastAppliedTimestamp, msg.ts || Date.now());
-            mergeRemotePages(msg.pages, msg.sheetPattern);
+            mergeRemotePages(msg.pages, msg.sheetPattern, msg.notebookTitle);
           }
         }
         return;
@@ -1776,13 +2085,14 @@
 
       if (msg.type === 'PATCH_STATE' && Array.isArray(msg.pages)) {
         lastAppliedTimestamp = Math.max(lastAppliedTimestamp, msg.ts || Date.now());
-        mergeRemotePages(msg.pages, msg.sheetPattern);
+        mergeRemotePages(msg.pages, msg.sheetPattern, msg.notebookTitle);
       }
     }
 
     function scheduleCloudSync() {
       const now = Date.now();
       lastAppliedTimestamp = now;
+      markDirtyForPdf();
       saveEphemeralSnapshot();
       if (isRemoteUpdating) return;
 
@@ -1791,6 +2101,7 @@
         publishMessage({
           type: 'PATCH_STATE',
           sender: CLIENT_ID,
+          notebookTitle: state.notebookTitle,
           pages: state.pages,
           sheetPattern: state.sheetPattern,
           ts: now
@@ -1799,7 +2110,7 @@
         if (mqttClient && mqttClient.connected) {
           updateSyncStatus('connected', 'En vivo • Sala ' + state.roomCode);
         }
-      }, 150);
+      }, 140);
     }
 
     function updateSyncStatus(status, text) {
@@ -1816,78 +2127,81 @@
     }
 
     // =========================================================================
-    // 2. VISOR INDEPENDIENTE: ZOOM Y DESPLAZAMIENTO CON 2 DEDOS (BARRA FIJA)
+    // 2. ZOOM Y DESPLAZAMIENTO CON 2 DEDOS ENFOCADO EN LA HOJA DONDE EDITAS
     // =========================================================================
-    function clampPan() {
-      const viewport = document.getElementById('viewportContainer');
-      const stage = document.getElementById('zoomStage');
-      if (!viewport || !stage) return;
+    function getPageView(pageId) {
+      if (!state.pageViews[pageId]) {
+        state.pageViews[pageId] = { zoom: 1, panX: 0, panY: 0 };
+      }
+      return state.pageViews[pageId];
+    }
 
-      const vw = viewport.clientWidth;
-      const vh = viewport.clientHeight;
-      const scaledW = stage.offsetWidth * state.zoomLevel;
-      const scaledH = stage.offsetHeight * state.zoomLevel;
+    function applyZoomToSheet(pageId) {
+      const sheet = document.getElementById(pageId);
+      const view = getPageView(pageId);
+      if (!sheet) return;
 
-      if (scaledW <= vw) {
-        state.panX = (vw - scaledW) / 2;
+      const w = sheet.offsetWidth;
+      const h = sheet.offsetHeight;
+      if (view.zoom <= 1) {
+        view.zoom = 1;
+        view.panX = 0;
+        view.panY = 0;
+        sheet.style.transform = '';
       } else {
-        const minX = vw - scaledW;
-        state.panX = Math.min(0, Math.max(minX, state.panX));
+        const minX = w - w * view.zoom;
+        const minY = h - h * view.zoom;
+        view.panX = Math.min(0, Math.max(minX, view.panX));
+        view.panY = Math.min(0, Math.max(minY, view.panY));
+        sheet.style.transform = `translate3d(${view.panX}px, ${view.panY}px, 0) scale(${view.zoom})`;
       }
 
-      if (scaledH <= vh) {
-        state.panY = 0;
-      } else {
-        const minY = vh - scaledH;
-        state.panY = Math.min(0, Math.max(minY, state.panY));
+      if (pageId === state.activePageId) {
+        const label = document.getElementById('zoomLabel');
+        if (label) label.textContent = Math.round(view.zoom * 100) + '%';
       }
     }
 
-    function applyZoomAndPan() {
-      const stage = document.getElementById('zoomStage');
+    function setActivePage(pageId) {
+      if (!pageId) return;
+      state.activePageId = pageId;
+      document.querySelectorAll('.a4-sheet').forEach(el => {
+        el.classList.toggle('active-editing-sheet', el.id === pageId);
+      });
+      const view = getPageView(pageId);
       const label = document.getElementById('zoomLabel');
-      clampPan();
-
-      if (stage) {
-        if (state.zoomLevel === 1 && state.panX === 0 && state.panY === 0) {
-          stage.style.transform = '';
-        } else {
-          stage.style.transform = `translate3d(${state.panX}px, ${state.panY}px, 0) scale(${state.zoomLevel})`;
-        }
-      }
-      if (label) {
-        label.textContent = Math.round(state.zoomLevel * 100) + '%';
-      }
+      if (label) label.textContent = Math.round(view.zoom * 100) + '%';
     }
 
     window.changeZoom = function(delta) {
-      const viewport = document.getElementById('viewportContainer');
-      const prevZoom = state.zoomLevel;
-      const nextZoom = Math.min(3.0, Math.max(0.75, +(prevZoom + delta).toFixed(2)));
+      const pageId = state.activePageId || state.pages[0].id;
+      const sheet = document.getElementById(pageId);
+      const view = getPageView(pageId);
+      const prevZoom = view.zoom;
+      const nextZoom = Math.min(3.0, Math.max(1.0, +(prevZoom + delta).toFixed(2)));
       if (nextZoom === prevZoom) return;
 
-      if (viewport) {
-        const cx = viewport.clientWidth / 2;
-        const cy = viewport.clientHeight / 3;
+      if (sheet) {
+        const cx = sheet.offsetWidth / 2;
+        const cy = sheet.offsetHeight / 2;
         const ratio = nextZoom / prevZoom;
-        state.panX = cx - (cx - state.panX) * ratio;
-        state.panY = cy - (cy - state.panY) * ratio;
+        view.panX = cx - (cx - view.panX) * ratio;
+        view.panY = cy - (cy - view.panY) * ratio;
       }
-      state.zoomLevel = nextZoom;
-      applyZoomAndPan();
+      view.zoom = nextZoom;
+      applyZoomToSheet(pageId);
     };
 
     window.resetZoom = function() {
-      state.zoomLevel = 1;
-      state.panX = 0;
-      state.panY = 0;
-      applyZoomAndPan();
+      const pageId = state.activePageId || state.pages[0].id;
+      const view = getPageView(pageId);
+      view.zoom = 1;
+      view.panX = 0;
+      view.panY = 0;
+      applyZoomToSheet(pageId);
     };
 
-    function initTwoFingerViewportGestures() {
-      const viewport = document.getElementById('viewportContainer');
-      if (!viewport) return;
-
+    function attachSheetTwoFingerZoom(pageId, sheet) {
       let pinchStartDist = 0;
       let pinchStartZoom = 1;
       let pinchStartPanX = 0;
@@ -1899,51 +2213,56 @@
         return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
       }
 
-      function getTouchMidpoint(t1, t2) {
-        const rect = viewport.getBoundingClientRect();
+      function getTouchMidpointInWrapper(t1, t2) {
+        const wrapperRect = sheet.parentElement.getBoundingClientRect();
         return {
-          x: (t1.clientX + t2.clientX) / 2 - rect.left,
-          y: (t1.clientY + t2.clientY) / 2 - rect.top
+          x: (t1.clientX + t2.clientX) / 2 - wrapperRect.left,
+          y: (t1.clientY + t2.clientY) / 2 - wrapperRect.top
         };
       }
 
-      viewport.addEventListener('touchstart', (e) => {
+      sheet.addEventListener('touchstart', (e) => {
+        setActivePage(pageId);
         if (e.touches.length >= 2) {
           e.preventDefault();
+          e.stopPropagation();
           state.isTwoFingerGesturing = true;
+          const view = getPageView(pageId);
           const t1 = e.touches[0];
           const t2 = e.touches[1];
           pinchStartDist = Math.max(10, getTouchDistance(t1, t2));
-          pinchStartZoom = state.zoomLevel;
-          pinchStartPanX = state.panX;
-          pinchStartPanY = state.panY;
-          const mid = getTouchMidpoint(t1, t2);
+          pinchStartZoom = view.zoom;
+          pinchStartPanX = view.panX;
+          pinchStartPanY = view.panY;
+          const mid = getTouchMidpointInWrapper(t1, t2);
           pinchMidStartX = mid.x;
           pinchMidStartY = mid.y;
         }
       }, { passive: false });
 
-      viewport.addEventListener('touchmove', (e) => {
+      sheet.addEventListener('touchmove', (e) => {
         if (e.touches.length >= 2) {
           e.preventDefault();
+          e.stopPropagation();
           state.isTwoFingerGesturing = true;
+          const view = getPageView(pageId);
           const t1 = e.touches[0];
           const t2 = e.touches[1];
           const currDist = getTouchDistance(t1, t2);
-          const mid = getTouchMidpoint(t1, t2);
+          const mid = getTouchMidpointInWrapper(t1, t2);
 
           const scaleFactor = currDist / pinchStartDist;
-          const nextZoom = Math.min(3.0, Math.max(0.75, pinchStartZoom * scaleFactor));
+          const nextZoom = Math.min(3.0, Math.max(1.0, pinchStartZoom * scaleFactor));
           const ratio = nextZoom / pinchStartZoom;
 
-          state.zoomLevel = nextZoom;
-          state.panX = mid.x - (pinchMidStartX - pinchStartPanX) * ratio;
-          state.panY = mid.y - (pinchMidStartY - pinchStartPanY) * ratio;
-          applyZoomAndPan();
+          view.zoom = nextZoom;
+          view.panX = mid.x - (pinchMidStartX - pinchStartPanX) * ratio;
+          view.panY = mid.y - (pinchMidStartY - pinchStartPanY) * ratio;
+          applyZoomToSheet(pageId);
         }
       }, { passive: false });
 
-      viewport.addEventListener('touchend', (e) => {
+      sheet.addEventListener('touchend', (e) => {
         if (e.touches.length === 0) {
           setTimeout(() => {
             state.isTwoFingerGesturing = false;
@@ -1951,13 +2270,13 @@
         }
       });
 
-      viewport.addEventListener('touchcancel', () => {
+      sheet.addEventListener('touchcancel', () => {
         state.isTwoFingerGesturing = false;
       });
     }
 
     // =========================================================================
-    // 3. HERRAMIENTAS Y BARRA CONTEXTUAL (INCLUYE CURSIVA, TACHADO Y COLORES MIXTOS)
+    // 3. HERRAMIENTAS Y BARRA CONTEXTUAL (7 COLORES LÁPIZ, 3 GROSORES BORRADOR, CURSIVA, TACHADO, COLORES MIXTOS)
     // =========================================================================
     window.setTool = function(tool) {
       state.activeTool = tool;
@@ -2019,7 +2338,7 @@
           <div class="toolbar-divider"></div>
           <div class="ctx-group">
             <button onmousedown="event.preventDefault()" onclick="changeTextSize(-2)" class="ctx-size-btn" title="Reducir tamaño">A-</button>
-            <span style="font-family:monospace;padding:0 4px;color:#334155;">${state.textSize}px</span>
+            <span style="font-family:monospace;padding:0 3px;color:#334155;">${state.textSize}px</span>
             <button onmousedown="event.preventDefault()" onclick="changeTextSize(2)" class="ctx-size-btn" title="Aumentar tamaño">A+</button>
             <button onmousedown="event.preventDefault()" onclick="toggleTextBold()" class="ctx-size-btn ${state.textBold ? 'active' : ''}" title="Negrita">B</button>
             <button onmousedown="event.preventDefault()" onclick="toggleTextItalic()" class="ctx-size-btn ${state.textItalic ? 'active' : ''}" style="font-style:italic;" title="Cursiva">I</button>
@@ -2028,7 +2347,6 @@
         `;
       } else if (state.activeTool === 'pen') {
         bar.innerHTML = `
-          <span style="color:#64748b;font-weight:600;flex-shrink:0;">Lápiz:</span>
           <div class="ctx-group">
             ${PEN_COLORS.map(c => `
               <button onclick="setPenColor('${c.value}')"
@@ -2040,12 +2358,11 @@
           <div class="toolbar-divider"></div>
           <div class="ctx-group">
             ${[1.5, 2.5, 4.5, 7].map(w => `
-              <button onclick="setPenWidth(${w})" class="ctx-width-btn ${state.penWidth === w ? 'active' : ''}">
+              <button onclick="setPenWidth(${w})" class="ctx-width-btn ${state.penWidth === w ? 'active' : ''}" title="Grosor lápiz">
                 <span style="width:${w + 2}px;height:${w + 2}px;border-radius:50%;background:#1e293b;display:block;"></span>
               </button>
             `).join('')}
           </div>
-          <span class="hide-mobile" style="font-size:11px;color:#64748b;margin-left:4px;">• 1 dedo escribe, 2 dedos mueven/zoom</span>
         `;
       } else if (state.activeTool === 'highlighter') {
         bar.innerHTML = `
@@ -2067,16 +2384,24 @@
         `;
       } else if (state.activeTool === 'eraser') {
         bar.innerHTML = `
-          <span style="color:#475569;display:flex;align-items:center;gap:6px;white-space:nowrap;">
-            <i data-lucide="eraser" style="width:15px;height:15px;color:#e11d48;"></i>
-            Desliza 1 dedo sobre cualquier trazo para borrarlo (2 dedos mueven la hoja).
+          <span style="color:#475569;font-weight:600;display:inline-flex;align-items:center;gap:4px;flex-shrink:0;">
+            <i data-lucide="eraser" style="width:14px;height:14px;color:#e11d48;"></i>
+            Borrador:
           </span>
+          <div class="ctx-group">
+            ${ERASER_WIDTHS.map(ew => `
+              <button onclick="setEraserWidth(${ew.width})" class="ctx-chip ${state.eraserWidth === ew.width ? 'active' : ''}" title="Grosor ${ew.label}">
+                <span style="width:${ew.dot}px;height:${ew.dot}px;border-radius:50%;background:#e11d48;display:inline-block;"></span>
+                <span>${ew.label}</span>
+              </button>
+            `).join('')}
+          </div>
         `;
       } else {
         bar.innerHTML = `
-          <span style="color:#64748b;display:flex;align-items:center;gap:6px;white-space:nowrap;">
-            <i data-lucide="hand" style="width:14px;height:14px;color:#4f46e5;"></i>
-            Toca y arrastra cualquier texto o imagen para moverlo, o pellizca con 2 dedos para hacer zoom.
+          <span style="color:#64748b;display:flex;align-items:center;gap:5px;white-space:nowrap;">
+            <i data-lucide="hand" style="width:13px;height:13px;color:#4f46e5;"></i>
+            Arrastra textos o imágenes, o usa 2 dedos para zoom en la hoja actual.
           </span>
         `;
       }
@@ -2231,6 +2556,11 @@
       renderContextualBar();
     };
 
+    window.setEraserWidth = function(w) {
+      state.eraserWidth = w;
+      renderContextualBar();
+    };
+
     window.cycleSheetPattern = function() {
       const order = ['plain', 'dots', 'lines'];
       const next = order[(order.indexOf(state.sheetPattern) + 1) % order.length];
@@ -2264,7 +2594,8 @@
         strokes: []
       };
       state.pages.push(newPage);
-      state.activePageId = newPage.id;
+      state.pageViews[newPage.id] = { zoom: 1, panX: 0, panY: 0 };
+      setActivePage(newPage.id);
       renderAllPages();
       scheduleCloudSync();
 
@@ -2285,8 +2616,9 @@
         return;
       }
       state.pages = state.pages.filter(p => p.id !== pageId);
+      delete state.pageViews[pageId];
       if (state.activePageId === pageId) {
-        state.activePageId = state.pages[0].id;
+        setActivePage(state.pages[0].id);
       }
       renderAllPages();
       scheduleCloudSync();
@@ -2316,11 +2648,11 @@
           <span style="font-weight:600;color:#475569;">Página ${index + 1} de ${state.pages.length} <span style="color:#94a3b8;font-weight:400;">• A4</span></span>
           <div class="page-meta-actions">
             <button onclick="clearPageStrokes('${page.id}')" class="page-meta-btn" title="Borrar dibujos y subrayados">
-              <i data-lucide="sparkles" style="width:13px;height:13px;"></i>
+              <i data-lucide="sparkles" style="width:12px;height:12px;"></i>
               <span>Limpiar trazos</span>
             </button>
             <button onclick="deletePage('${page.id}')" class="page-meta-btn danger" title="Eliminar hoja">
-              <i data-lucide="trash-2" style="width:13px;height:13px;"></i>
+              <i data-lucide="trash-2" style="width:12px;height:12px;"></i>
               <span>Eliminar</span>
             </button>
           </div>
@@ -2336,11 +2668,11 @@
           (state.activeTool === 'pen' || state.activeTool === 'highlighter' || state.activeTool === 'eraser') ? 'mode-draw' :
           state.activeTool === 'text' ? 'mode-text' : 'mode-select';
 
-        sheet.className = `a4-sheet ${patternClass} ${modeClass}`;
+        sheet.className = `a4-sheet ${patternClass} ${modeClass} ${page.id === state.activePageId ? 'active-editing-sheet' : ''}`;
         sheet.dataset.pageIndex = index + 1;
 
         sheet.addEventListener('pointerdown', () => {
-          state.activePageId = page.id;
+          setActivePage(page.id);
         });
 
         sheet.addEventListener('dragover', (e) => {
@@ -2353,7 +2685,7 @@
         sheet.addEventListener('drop', async (e) => {
           e.preventDefault();
           sheet.classList.remove('drag-over-sheet');
-          state.activePageId = page.id;
+          setActivePage(page.id);
 
           const rect = sheet.getBoundingClientRect();
           const dropX = Math.min(0.7, Math.max(0.04, (e.clientX - rect.left) / rect.width));
@@ -2393,22 +2725,25 @@
         wrapper.appendChild(sheet);
         workspace.appendChild(wrapper);
 
+        attachSheetTwoFingerZoom(page.id, sheet);
         setupCanvasDrawing(page.id, canvas);
         setupTextLayerEvents(page.id, textLayer);
         renderPageElements(page.id);
+        applyZoomToSheet(page.id);
       });
 
       if (window.lucide) window.lucide.createIcons();
     }
 
     // =========================================================================
-    // 5. CUADROS DE TEXTO E IMÁGENES (CON CANDADO DE POSICIÓN Y COLORES MIXTOS)
+    // 5. CUADROS DE TEXTO E IMÁGENES (CANDADO DE POSICIÓN Y COLORES MIXTOS)
     // =========================================================================
     function setupTextLayerEvents(pageId, textLayer) {
       let downX = 0;
       let downY = 0;
 
       textLayer.addEventListener('pointerdown', (e) => {
+        setActivePage(pageId);
         if (e.target !== textLayer) return;
         downX = e.clientX;
         downY = e.clientY;
@@ -2519,6 +2854,7 @@
 
         item.addEventListener('pointerdown', (e) => {
           e.stopPropagation();
+          setActivePage(pageId);
           if (state.selectedImageId !== imgObj.id || state.selectedTextId !== null) {
             state.selectedImageId = imgObj.id;
             state.selectedTextId = null;
@@ -2634,6 +2970,7 @@
 
         item.addEventListener('pointerdown', (e) => {
           e.stopPropagation();
+          setActivePage(pageId);
           if (state.selectedTextId !== box.id || state.selectedImageId !== null) {
             state.selectedTextId = box.id;
             state.selectedImageId = null;
@@ -2827,7 +3164,7 @@
     }
 
     // =========================================================================
-    // 6. LÁPIZ ANTI-PUNTOS ACCIDENTALES, SUAVIZADO Y SUBRAYADOR PASTEL
+    // 6. LÁPIZ ANTI-PUNTOS ACCIDENTALES, SUAVIZADO, SUBRAYADOR Y BORRADOR 3 GROSORES
     // =========================================================================
     function setupCanvasDrawing(pageId, canvas) {
       let isDrawing = false;
@@ -2903,6 +3240,7 @@
 
       canvas.addEventListener('pointerdown', (e) => {
         activePointers.add(e.pointerId);
+        setActivePage(pageId);
 
         if (activePointers.size > 1 || state.isTwoFingerGesturing) {
           cancelUnconfirmedOrActiveStroke();
@@ -2989,7 +3327,8 @@
       const page = state.pages.find(p => p.id === pageId);
       if (!page || !Array.isArray(page.strokes) || page.strokes.length === 0) return;
 
-      const threshold = 0.028;
+      // Radio proporcional al grosor elegido del borrador (1.5 -> fino, 2.5 -> medio, 4.5 -> grueso)
+      const threshold = (state.eraserWidth * 8.5) / 794;
       const initialLen = page.strokes.length;
 
       page.strokes = page.strokes.filter(stroke => {
@@ -3002,6 +3341,7 @@
 
       if (page.strokes.length !== initialLen) {
         redrawPageCanvas(pageId);
+        scheduleCloudSync();
       }
     }
 
@@ -3061,28 +3401,28 @@
     }
 
     // =========================================================================
-    // 7. EXPORTACIÓN A PDF A4 MULTIPÁGINA
+    // 7. EXPORTACIÓN A PDF A4 MULTIPÁGINA CON EL NOMBRE DEL CUADERNO
     // =========================================================================
+    function sanitizePdfFileName(rawTitle) {
+      const cleaned = (rawTitle || 'Cuaderno_A4')
+        .trim()
+        .replace(/[\\/:*?"<>|]+/g, '')
+        .replace(/\s+/g, '_');
+      return cleaned || `Cuaderno_${state.roomCode}`;
+    }
+
     window.exportNotebookToPDF = async function() {
       const btn = document.getElementById('btnExportPdf');
       const originalHtml = btn.innerHTML;
-      const prevZoom = state.zoomLevel;
-      const prevPanX = state.panX;
-      const prevPanY = state.panY;
 
       try {
-        state.zoomLevel = 1;
-        state.panX = 0;
-        state.panY = 0;
-        applyZoomAndPan();
-
         state.selectedTextId = null;
         state.selectedImageId = null;
         refreshSelectionVisuals();
         document.body.classList.add('exporting-pdf');
 
         btn.disabled = true;
-        btn.innerHTML = `<i data-lucide="loader-2" style="width:14px;height:14px;"></i><span>PDF...</span>`;
+        btn.innerHTML = `<i data-lucide="loader-2" style="width:13px;height:13px;"></i><span>PDF...</span>`;
         if (window.lucide) window.lucide.createIcons();
 
         const { jsPDF } = window.jspdf;
@@ -3110,18 +3450,17 @@
           pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297);
         }
 
-        const fileName = `Cuaderno_${state.roomCode}_${new Date().toISOString().slice(0, 10)}.pdf`;
+        const safeTitle = sanitizePdfFileName(state.notebookTitle);
+        const fileName = `${safeTitle}.pdf`;
         pdf.save(fileName);
-        showToast('PDF exportado (' + sheets.length + (sheets.length === 1 ? ' página)' : ' páginas)'));
+        hasUnsavedPdfChanges = false;
+        showToast(`PDF guardado: ${fileName}`);
       } catch (err) {
         console.error('Error exportando PDF:', err);
         showToast('Error al generar el PDF. Intenta de nuevo.', 'error');
       } finally {
         document.body.classList.remove('exporting-pdf');
-        state.zoomLevel = prevZoom;
-        state.panX = prevPanX;
-        state.panY = prevPanY;
-        applyZoomAndPan();
+        state.pages.forEach(p => applyZoomToSheet(p.id));
         btn.disabled = false;
         btn.innerHTML = originalHtml;
         if (window.lucide) window.lucide.createIcons();
@@ -3207,7 +3546,7 @@
       };
 
       page.images.push(newImg);
-      state.activePageId = page.id;
+      setActivePage(page.id);
       state.selectedImageId = newImg.id;
       state.selectedTextId = null;
 
@@ -3344,12 +3683,13 @@
     });
 
     // =========================================================================
-    // 9. MODAL DE SINCRONIZACIÓN Y BOTÓN DIRECTO DE NUEVA SESIÓN LIMPIA
+    // 9. MODAL DE SINCRONIZACIÓN, CONTINUIDAD POR SALA Y NUEVA SESIÓN
     // =========================================================================
     window.openSyncModal = function() {
       document.getElementById('syncModal').classList.add('open');
       document.getElementById('joinCodeInput').value = '';
       updatePeerCountUI();
+      renderRecentNotebooksUI(false);
     };
 
     window.closeSyncModal = function() {
@@ -3384,28 +3724,23 @@
       copyTextToClipboard(shareUrl, 'Enlace copiado: continúa en otro dispositivo (máx. 4 personas)');
     };
 
-    window.joinRoomByCode = function() {
-      const input = document.getElementById('joinCodeInput');
-      const code = (input.value || '').trim().toUpperCase();
-      if (code.length < 4) {
-        showToast('Ingresa un código válido de 6 caracteres', 'error');
-        return;
-      }
-
-      // Reiniciar estado local antes de cargar la sala solicitada
+    function loadRoomByCodeInternal(code) {
       const freshPageId = 'page-' + Date.now();
       state.activePageId = freshPageId;
       state.selectedTextId = null;
       state.selectedImageId = null;
+      state.pageViews = { [freshPageId]: { zoom: 1, panX: 0, panY: 0 } };
       lastAppliedTimestamp = 0;
 
       const localSaved = loadRoomArchiveLocal(code);
       if (localSaved && Array.isArray(localSaved.pages) && localSaved.pages.length > 0) {
         state.pages = localSaved.pages;
+        state.notebookTitle = localSaved.notebookTitle || 'Cuaderno A4';
         state.activePageId = localSaved.pages[0].id;
         if (localSaved.sheetPattern) state.sheetPattern = localSaved.sheetPattern;
         lastAppliedTimestamp = localSaved.ts || 0;
       } else {
+        state.notebookTitle = 'Cuaderno A4';
         state.pages = [{
           id: freshPageId,
           textBoxes: [],
@@ -3414,32 +3749,51 @@
         }];
       }
 
+      syncTitleUI();
       renderAllPages();
       connectToRoom(code);
-      closeSyncModal();
       showToast('Conectado a la sala ' + code);
+    }
+
+    window.joinRoomByCode = function() {
+      const input = document.getElementById('joinCodeInput');
+      const code = (input.value || '').trim().toUpperCase();
+      if (code.length < 4) {
+        showToast('Ingresa un código válido de 6 caracteres', 'error');
+        return;
+      }
+      hideRecentBar();
+      closeSyncModal();
+      loadRoomByCodeInternal(code);
     };
 
     window.createNewFreshRoom = function() {
+      if (hasAnyContent(state.pages)) {
+        saveRoomArchiveLocal(state.roomCode, state.notebookTitle, state.pages, state.sheetPattern, lastAppliedTimestamp || Date.now());
+      }
       clearStoredSession();
       cleanRootUrlInAddressBar();
       const newCode = generateRoomCode();
       const freshPageId = 'page-' + Date.now();
       state.roomCode = newCode;
+      state.notebookTitle = 'Cuaderno A4';
       state.activePageId = freshPageId;
       state.selectedTextId = null;
       state.selectedImageId = null;
+      state.pageViews = { [freshPageId]: { zoom: 1, panX: 0, panY: 0 } };
       lastAppliedTimestamp = 0;
+      hasUnsavedPdfChanges = false;
       state.pages = [{
         id: freshPageId,
         textBoxes: [],
         images: [],
         strokes: []
       }];
-      resetZoom();
+      syncTitleUI();
       renderAllPages();
       connectToRoom(newCode);
       closeSyncModal();
+      renderRecentNotebooksUI(true);
       showToast('Nueva sesión limpia iniciada: ' + newCode);
     };
 
@@ -3458,7 +3812,6 @@
 
     function initApp() {
       initRealtimeSync();
-      initTwoFingerViewportGestures();
       renderAllPages();
       setTool('text');
       syncViewportOffset();
