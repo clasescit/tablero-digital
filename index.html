@@ -612,6 +612,8 @@
       width: 100%;
       height: 100%;
       z-index: 10;
+      pointer-events: none;
+      display: block;
     }
 
     .text-layer {
@@ -640,6 +642,7 @@
     }
 
     .mode-draw .drawing-canvas {
+      pointer-events: auto;
       cursor: crosshair;
       touch-action: none;
       z-index: 30;
@@ -1465,7 +1468,6 @@
       ]
     };
 
-    // Los mismos 7 colores del lápiz + Blanco para los cuadros de texto
     const TEXT_COLORS = [
       { name: 'Negro', value: '#0f172a' },
       { name: 'Azul', value: '#1d4ed8' },
@@ -1477,7 +1479,6 @@
       { name: 'Blanco', value: '#ffffff' }
     ];
 
-    // 7 colores pedidos para el lápiz
     const PEN_COLORS = [
       { name: 'Negro', value: '#0f172a' },
       { name: 'Azul', value: '#1d4ed8' },
@@ -1523,6 +1524,10 @@
       if (header && viewport) {
         viewport.style.top = header.offsetHeight + 'px';
       }
+      // Reafirmar trazos visibles en todos los canvas tras cualquier cambio de layout
+      requestAnimationFrame(() => {
+        state.pages.forEach(p => syncCanvasDimensionsAndRedraw(p.id));
+      });
     }
     window.addEventListener('resize', syncViewportOffset);
 
@@ -2278,7 +2283,7 @@
     }
 
     // =========================================================================
-    // 3. HERRAMIENTAS Y BARRA CONTEXTUAL (7 COLORES LÁPIZ + TEXTO CON LOS MISMOS COLORES)
+    // 3. HERRAMIENTAS Y BARRA CONTEXTUAL (SIN BORRAR LOS TRAZOS DEL CANVAS)
     // =========================================================================
     window.setTool = function(tool) {
       state.activeTool = tool;
@@ -2321,6 +2326,9 @@
       renderContextualBar();
       refreshSelectionVisuals();
       syncViewportOffset();
+
+      // Garantizar explícitamente que todos los trazos se dibujen y queden visibles
+      state.pages.forEach(p => syncCanvasDimensionsAndRedraw(p.id));
     };
 
     function renderContextualBar() {
@@ -2732,13 +2740,21 @@
         setupTextLayerEvents(page.id, textLayer);
         renderPageElements(page.id);
         applyZoomToSheet(page.id);
+
+        // Dibujar inmediatamente todos los trazos guardados en la página recién renderizada
+        syncCanvasDimensionsAndRedraw(page.id);
+      });
+
+      // Doble verificación en el siguiente frame por si el layout termina de asentarse
+      requestAnimationFrame(() => {
+        state.pages.forEach(p => syncCanvasDimensionsAndRedraw(p.id));
       });
 
       if (window.lucide) window.lucide.createIcons();
     }
 
     // =========================================================================
-    // 5. CUADROS DE TEXTO E IMÁGENES (CANDADO DE POSICIÓN Y LOS 7 COLORES + BLANCO)
+    // 5. CUADROS DE TEXTO E IMÁGENES
     // =========================================================================
     function setupTextLayerEvents(pageId, textLayer) {
       let downX = 0;
@@ -3156,8 +3172,30 @@
     }
 
     // =========================================================================
-    // 6. LÁPIZ ANTI-PUNTOS ACCIDENTALES, SUAVIZADO, SUBRAYADOR Y BORRADOR 3 GROSORES
+    // 6. LÁPIZ, SUBRAYADOR, BORRADOR Y PERSISTENCIA VISUAL DE TRAZOS DEL CANVAS
     // =========================================================================
+    function syncCanvasDimensionsAndRedraw(pageId) {
+      const canvas = document.getElementById(`canvas-${pageId}`);
+      const sheet = document.getElementById(pageId);
+      if (!canvas) return;
+
+      const cssW = canvas.clientWidth || (sheet ? sheet.clientWidth : 0);
+      const cssH = canvas.clientHeight || (sheet ? sheet.clientHeight : 0);
+      if (cssW <= 0 || cssH <= 0) return;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      const targetW = Math.round(cssW * dpr);
+      const targetH = Math.round(cssH * dpr);
+
+      // Solo reasignar width/height si realmente cambiaron (evita limpiar el buffer innecesariamente)
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+
+      redrawPageCanvas(pageId);
+    }
+
     function setupCanvasDrawing(pageId, canvas) {
       let isDrawing = false;
       let isPendingConfirm = false;
@@ -3168,16 +3206,9 @@
       let lastScreenY = 0;
       const activePointers = new Set();
 
-      function resizeCanvasBuffer() {
-        const rect = canvas.getBoundingClientRect();
-        if (rect.width === 0 || rect.height === 0) return;
-        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-        canvas.width = Math.round(rect.width * dpr);
-        canvas.height = Math.round(rect.height * dpr);
-        redrawPageCanvas(pageId);
-      }
-
-      const ro = new ResizeObserver(() => resizeCanvasBuffer());
+      const ro = new ResizeObserver(() => {
+        syncCanvasDimensionsAndRedraw(pageId);
+      });
       ro.observe(canvas);
 
       function getNormalizedPoint(e) {
@@ -3212,6 +3243,9 @@
         }
         isPendingConfirm = false;
         isDrawing = true;
+
+        // Asegurar resolución del buffer antes de empezar a trazar
+        syncCanvasDimensionsAndRedraw(pageId);
 
         const isHighlighter = state.activeTool === 'highlighter';
         currentStroke = {
@@ -3308,6 +3342,7 @@
         if (!isDrawing) return;
         isDrawing = false;
         currentStroke = null;
+        redrawPageCanvas(pageId);
         scheduleCloudSync();
       }
 
@@ -3412,6 +3447,9 @@
         refreshSelectionVisuals();
         document.body.classList.add('exporting-pdf');
 
+        // Asegurar que los canvas tengan sus trazos dibujados antes de capturar
+        state.pages.forEach(p => syncCanvasDimensionsAndRedraw(p.id));
+
         btn.disabled = true;
         btn.innerHTML = `<i data-lucide="loader-2" style="width:13px;height:13px;"></i><span>PDF...</span>`;
         if (window.lucide) window.lucide.createIcons();
@@ -3451,7 +3489,10 @@
         showToast('Error al generar el PDF. Intenta de nuevo.', 'error');
       } finally {
         document.body.classList.remove('exporting-pdf');
-        state.pages.forEach(p => applyZoomToSheet(p.id));
+        state.pages.forEach(p => {
+          applyZoomToSheet(p.id);
+          syncCanvasDimensionsAndRedraw(p.id);
+        });
         btn.disabled = false;
         btn.innerHTML = originalHtml;
         if (window.lucide) window.lucide.createIcons();
