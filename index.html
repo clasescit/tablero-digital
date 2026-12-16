@@ -150,8 +150,8 @@
       border: 1px solid transparent;
       border-radius: 6px;
       padding: 2px 5px;
-      min-width: 90px;
-      max-width: 195px;
+      min-width: 85px;
+      max-width: 185px;
       width: 100%;
       text-overflow: ellipsis;
       user-select: text;
@@ -305,6 +305,32 @@
       letter-spacing: 0.05em;
     }
 
+    .btn-recent-sessions {
+      padding: 5px 8px;
+      border-radius: 9px;
+      background: #fef3c7;
+      border: 1px solid #fcd34d;
+      color: #92400e;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      position: relative;
+    }
+
+    .btn-recent-sessions:hover {
+      background: #fde68a;
+    }
+
+    .recent-count-pill {
+      background: #d97706;
+      color: #ffffff;
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 0 5px;
+      border-radius: 999px;
+      line-height: 1.4;
+    }
+
     .btn-new-session {
       padding: 5px 7px;
       border-radius: 9px;
@@ -388,14 +414,6 @@
       font-weight: 600;
     }
 
-    .ctx-swatch-dot {
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      border: 1px solid #cbd5e1;
-      display: inline-block;
-    }
-
     .ctx-pen-swatch {
       width: 22px;
       height: 22px;
@@ -452,7 +470,7 @@
       }
       .notebook-title-input {
         font-size: 12px;
-        max-width: 118px;
+        max-width: 108px;
         padding: 1px 4px;
       }
       .sync-status-row {
@@ -475,7 +493,7 @@
       .zoom-pill button {
         padding: 3px 4px;
       }
-      .btn-room-code, .btn-new-session, .btn-add-page, .btn-export-pdf {
+      .btn-room-code, .btn-recent-sessions, .btn-new-session, .btn-add-page, .btn-export-pdf {
         padding: 4px 6px;
         font-size: 10.5px;
       }
@@ -504,59 +522,6 @@
 
     #viewportContainer.draw-gesture-lock {
       touch-action: none;
-    }
-
-    /* BANNER DISCRETO DE ÚLTIMOS 3 CUADERNOS (5 DÍAS) AL INICIAR DESDE CERO */
-    #recentNotebooksBar {
-      width: 100%;
-      max-width: 794px;
-      margin: 12px auto 0 auto;
-      padding: 8px 12px;
-      background: #ffffff;
-      border: 1px solid var(--border-color);
-      border-radius: 12px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
-      display: none;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    #recentNotebooksBar.visible {
-      display: flex;
-    }
-
-    .recent-bar-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--text-muted);
-    }
-
-    .recent-chips-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
-    .recent-notebook-chip {
-      padding: 5px 10px;
-      border-radius: 8px;
-      background: var(--bg-subtle);
-      border: 1px solid var(--border-strong);
-      color: var(--text-main);
-      font-size: 11px;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .recent-notebook-chip:hover {
-      background: var(--primary-soft);
-      border-color: var(--primary);
-      color: var(--primary);
     }
 
     #notebookWorkspace {
@@ -780,10 +745,10 @@
       left: 0;
       display: none;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
       background: #1e293b;
       color: #ffffff;
-      padding: 5px 8px;
+      padding: 5px 7px;
       border-radius: 8px;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
       z-index: 40;
@@ -793,7 +758,7 @@
 
     .text-box-controls button {
       color: #ffffff;
-      padding: 3px 6px;
+      padding: 3px 5px;
       border-radius: 5px;
       font-size: 11px;
     }
@@ -908,7 +873,7 @@
     .modal-card {
       background: #ffffff;
       border-radius: 18px;
-      max-width: 440px;
+      max-width: 450px;
       width: 100%;
       padding: 20px 22px;
       box-shadow: 0 20px 40px rgba(15, 23, 42, 0.22);
@@ -1068,6 +1033,24 @@
       gap: 8px;
     }
 
+    .recent-session-card {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 11px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      text-align: left;
+    }
+
+    .recent-session-card:hover {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+    }
+
     .upload-dropzone {
       display: flex;
       flex-direction: column;
@@ -1217,7 +1200,7 @@
         </button>
       </div>
 
-      <!-- ACCIONES DERECHA: ZOOM + CÓDIGO + NUEVA SESIÓN + NUEVA HOJA + PDF -->
+      <!-- ACCIONES DERECHA: ZOOM + CÓDIGO + RECIENTES (5 DÍAS) + NUEVA SESIÓN + NUEVA HOJA + PDF -->
       <div class="actions-group">
         <div class="zoom-pill">
           <button onclick="changeZoom(-0.2)" title="Alejar hoja actual">
@@ -1232,6 +1215,12 @@
         <button onclick="openSyncModal()" class="btn-room-code" title="Código de sala para compartir o continuar en otro dispositivo">
           <i data-lucide="smartphone" style="width:13px;height:13px;"></i>
           <span id="headerRoomCode" class="room-code-mono">------</span>
+        </button>
+
+        <button onclick="openRecentModal()" class="btn-recent-sessions" title="Reactivar cualquiera de tus últimos 3 cuadernos (disponibles por 5 días)">
+          <i data-lucide="history" style="width:13px;height:13px;"></i>
+          <span>Recientes</span>
+          <span id="recentCountBadge" class="recent-count-pill">0</span>
         </button>
 
         <button onclick="createNewFreshRoom()" class="btn-new-session" title="Empezar un cuaderno limpio desde cero con nuevo código">
@@ -1257,15 +1246,6 @@
 
   <!-- VISOR INDEPENDIENTE DE LA HOJA -->
   <div id="viewportContainer">
-    <!-- ÚLTIMOS 3 CUADERNOS (5 DÍAS) AL ABRIR UN CUADERNO NUEVO DESDE CERO -->
-    <div id="recentNotebooksBar" class="no-export">
-      <div class="recent-bar-header">
-        <span>Últimos cuadernos (disponibles por 5 días):</span>
-        <button onclick="hideRecentBar()" style="color:#64748b;font-size:11px;padding:2px 6px;">Ocultar</button>
-      </div>
-      <div id="recentNotebooksList" class="recent-chips-row"></div>
-    </div>
-
     <main id="notebookWorkspace"></main>
 
     <div class="workspace-footer no-export">
@@ -1276,12 +1256,39 @@
         <span>Agregar nueva página A4</span>
       </button>
       <p class="workspace-hint">
-        Hasta <strong>4 personas</strong> pueden editar en vivo. Tus cambios se guardan en la sala para continuar en otro dispositivo usando su código o enlace.
+        Hasta <strong>4 personas</strong> pueden editar en vivo. Tus cambios se guardan en la sala para continuar en otro dispositivo o reactivar desde <strong>Recientes</strong>.
       </p>
     </div>
   </div>
 
-  <!-- MODAL DE SINCRONIZACIÓN POR CÓDIGO (MÁX. 4 PERSONAS + PERSISTENCIA + HISTORIAL 3 RECIENTES) -->
+  <!-- MODAL DE ÚLTIMOS 3 CUADERNOS (5 DÍAS) PARA REACTIVAR SESIÓN -->
+  <div id="recentModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-header-left">
+          <div class="modal-icon-box" style="background:#fef3c7;color:#d97706;">
+            <i data-lucide="history" style="width:18px;height:18px;"></i>
+          </div>
+          <div>
+            <h2 class="modal-title">Últimos 3 Cuadernos (5 Días)</h2>
+            <p class="modal-subtitle">Reactiva una sesión anterior con todos sus cambios</p>
+          </div>
+        </div>
+        <button onclick="closeRecentModal()" class="modal-close-btn">
+          <i data-lucide="x" style="width:18px;height:18px;"></i>
+        </button>
+      </div>
+
+      <div id="recentModalBody" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;"></div>
+
+      <div class="modal-footer-row">
+        <span style="font-size:11px;color:#64748b;">Los cuadernos expiran automáticamente a los 5 días.</span>
+        <button onclick="closeRecentModal()" class="modal-btn-secondary">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE SINCRONIZACIÓN POR CÓDIGO (MÁX. 4 PERSONAS + PERSISTENCIA) -->
   <div id="syncModal" class="modal-backdrop">
     <div class="modal-card">
       <div class="modal-header">
@@ -1325,11 +1332,6 @@
           <input id="joinCodeInput" type="text" maxlength="8" placeholder="Ej: A7K9P2" class="modal-input room-code-mono" style="text-transform:uppercase;font-weight:700;">
           <button onclick="joinRoomByCode()" class="modal-btn-primary">Conectar</button>
         </div>
-      </div>
-
-      <div id="modalRecentContainer" class="modal-box" style="display:none;">
-        <label class="modal-label">Últimos 3 cuadernos (expiran en 5 días)</label>
-        <div id="modalRecentList" style="display:flex;flex-direction:column;gap:6px;"></div>
       </div>
 
       <div class="modal-footer-row">
@@ -1398,13 +1400,13 @@
   <!-- LÓGICA DE APLICACIÓN -->
   <script>
     // =========================================================================
-    // 1. PERSISTENCIA EN LA NUBE (MQTT RETAINED + RESPALDO HTTP) + ÚLTIMOS 3 (5 DÍAS)
+    // 1. PERSISTENCIA EN LA NUBE (MQTT RETAINED) + ÚLTIMOS 3 CUADERNOS (5 DÍAS)
     // =========================================================================
     const SESSION_TTL_MS = 2 * 60 * 60 * 1000;
     const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
-    const STORAGE_KEY = 'cuaderno_a4_collab_session_v7';
-    const RECENT_LIST_KEY = 'cuaderno_a4_recent_3_notebooks_v7';
-    const ROOM_ARCHIVE_PREFIX = 'cuaderno_a4_room_archive_v7_';
+    const STORAGE_KEY = 'cuaderno_a4_collab_session_v8';
+    const RECENT_LIST_KEY = 'cuaderno_a4_recent_3_notebooks_v8';
+    const ROOM_ARCHIVE_PREFIX = 'cuaderno_a4_room_archive_v8_';
     const MAX_PEERS_PER_ROOM = 4;
 
     const CLIENT_ID = 'usr-' + Math.random().toString(36).slice(2, 10);
@@ -1437,7 +1439,6 @@
       activeTool: 'text',
       activePageId: initialPageId,
       sheetPattern: 'plain',
-      // Zoom individual por página para hacer zoom solo en la hoja donde editas
       pageViews: {
         [initialPageId]: { zoom: 1, panX: 0, panY: 0 }
       },
@@ -1447,10 +1448,8 @@
       textBold: false,
       textItalic: false,
       textStrike: false,
-      // 7 colores pedidos para el lápiz
       penColor: '#0f172a',
       penWidth: 2.5,
-      // 3 grosores para el borrador coincidentes con la escala del lápiz
       eraserWidth: 2.5,
       highlighterColor: '#fef08a',
       highlighterWidth: 22,
@@ -1466,14 +1465,19 @@
       ]
     };
 
+    // Los mismos 7 colores del lápiz + Blanco para los cuadros de texto
     const TEXT_COLORS = [
       { name: 'Negro', value: '#0f172a' },
       { name: 'Azul', value: '#1d4ed8' },
       { name: 'Rojo', value: '#dc2626' },
+      { name: 'Verde', value: '#15803d' },
+      { name: 'Púrpura', value: '#7e22ce' },
+      { name: 'Fucsia', value: '#db2777' },
+      { name: 'Amarillo', value: '#eab308' },
       { name: 'Blanco', value: '#ffffff' }
     ];
 
-    // 7 colores pedidos: negro, azul, rojo, verde, púrpura, fucsia, amarillo
+    // 7 colores pedidos para el lápiz
     const PEN_COLORS = [
       { name: 'Negro', value: '#0f172a' },
       { name: 'Azul', value: '#1d4ed8' },
@@ -1491,7 +1495,6 @@
       { name: 'Verde', value: '#bbf7d0' }
     ];
 
-    // 3 grosores de borrador que coinciden con los del lápiz
     const ERASER_WIDTHS = [
       { label: 'Fino', width: 1.5, dot: 4 },
       { label: 'Medio', width: 2.5, dot: 6 },
@@ -1499,11 +1502,11 @@
     ];
 
     // =========================================================================
-    // AVISO ANTES DE SALIR SI HAY CAMBIOS SIN EXPORTAR A PDF
+    // AVISO AL CERRAR / SALIR SI HAY CAMBIOS SIN DESCARGAR EN PDF
     // =========================================================================
     window.addEventListener('beforeunload', (e) => {
-      if (hasUnsavedPdfChanges && hasAnyContent(state.pages)) {
-        const msg = 'Tienes cambios en el cuaderno que aún no has descargado en PDF. ¿Deseas salir sin guardar el PDF?';
+      if (hasUnsavedPdfChanges) {
+        const msg = 'Tienes cambios en el cuaderno que aún no has descargado en PDF. ¿Seguro que quieres salir?';
         e.preventDefault();
         e.returnValue = msg;
         return msg;
@@ -1511,9 +1514,7 @@
     });
 
     function markDirtyForPdf() {
-      if (hasAnyContent(state.pages)) {
-        hasUnsavedPdfChanges = true;
-      }
+      hasUnsavedPdfChanges = true;
     }
 
     function syncViewportOffset() {
@@ -1526,7 +1527,7 @@
     window.addEventListener('resize', syncViewportOffset);
 
     // =========================================================================
-    // GESTIÓN DE ÚLTIMOS 3 CUADERNOS (5 DÍAS DE RETENCIÓN)
+    // GESTIÓN DE ÚLTIMOS 3 CUADERNOS (5 DÍAS DE RETENCIÓN) CON BOTÓN VISIBLE
     // =========================================================================
     function getValidRecentNotebooks() {
       try {
@@ -1545,18 +1546,27 @@
       }
     }
 
-    function registerRecentNotebook(code, title) {
-      if (!code || !hasAnyContent(state.pages)) return;
+    function updateRecentBadgeCount() {
+      const badge = document.getElementById('recentCountBadge');
+      if (!badge) return;
+      const list = getValidRecentNotebooks();
+      badge.textContent = String(list.length);
+    }
+
+    function registerRecentNotebook(code, title, pageCount) {
+      if (!code) return;
       try {
         const now = Date.now();
         const currentList = getValidRecentNotebooks().filter(item => item.roomCode !== code);
         currentList.unshift({
           roomCode: code,
           title: (title || 'Cuaderno A4').trim() || 'Cuaderno A4',
+          pageCount: pageCount || 1,
           updatedAt: now,
           expiresAt: now + FIVE_DAYS_MS
         });
         localStorage.setItem(RECENT_LIST_KEY, JSON.stringify(currentList.slice(0, 3)));
+        updateRecentBadgeCount();
       } catch (_) {}
     }
 
@@ -1569,60 +1579,6 @@
       return `hace ${diffD} d`;
     }
 
-    function renderRecentNotebooksUI(showTopBar) {
-      const recents = getValidRecentNotebooks().filter(r => r.roomCode !== state.roomCode);
-      const topBar = document.getElementById('recentNotebooksBar');
-      const topList = document.getElementById('recentNotebooksList');
-      const modalContainer = document.getElementById('modalRecentContainer');
-      const modalList = document.getElementById('modalRecentList');
-
-      if (topBar && topList) {
-        if (showTopBar && recents.length > 0) {
-          topList.innerHTML = recents.map(r => `
-            <button type="button" onclick="openRecentNotebook('${r.roomCode}')" class="recent-notebook-chip" title="Recuperar este cuaderno">
-              <i data-lucide="file-text" style="width:12px;height:12px;color:#4f46e5;"></i>
-              <span>${escapeSimpleText(r.title)}</span>
-              <span class="room-code-mono" style="color:#4f46e5;">(${r.roomCode})</span>
-              <span style="color:#94a3b8;font-weight:400;">• ${formatRelativeTime(r.updatedAt)}</span>
-            </button>
-          `).join('');
-          topBar.classList.add('visible');
-        } else {
-          topBar.classList.remove('visible');
-        }
-      }
-
-      if (modalContainer && modalList) {
-        if (recents.length > 0) {
-          modalContainer.style.display = 'block';
-          modalList.innerHTML = recents.map(r => `
-            <button type="button" onclick="openRecentNotebook('${r.roomCode}')" class="recent-notebook-chip" style="justify-content:space-between;width:100%;">
-              <span style="display:inline-flex;align-items:center;gap:6px;">
-                <i data-lucide="file-text" style="width:13px;height:13px;color:#4f46e5;"></i>
-                <span>${escapeSimpleText(r.title)}</span>
-              </span>
-              <span class="room-code-mono" style="color:#4f46e5;">${r.roomCode} • ${formatRelativeTime(r.updatedAt)}</span>
-            </button>
-          `).join('');
-        } else {
-          modalContainer.style.display = 'none';
-        }
-      }
-
-      if (window.lucide) window.lucide.createIcons();
-    }
-
-    window.hideRecentBar = function() {
-      const topBar = document.getElementById('recentNotebooksBar');
-      if (topBar) topBar.classList.remove('visible');
-    };
-
-    window.openRecentNotebook = function(code) {
-      hideRecentBar();
-      closeSyncModal();
-      loadRoomByCodeInternal(code);
-    };
-
     function escapeSimpleText(str) {
       return String(str || '')
         .replace(/&/g, '&amp;')
@@ -1630,6 +1586,60 @@
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
     }
+
+    window.openRecentModal = function() {
+      const modal = document.getElementById('recentModal');
+      const body = document.getElementById('recentModalBody');
+      const recents = getValidRecentNotebooks();
+
+      if (recents.length === 0) {
+        body.innerHTML = `
+          <div style="text-align:center;padding:20px 12px;color:#64748b;font-size:12px;">
+            Aún no hay cuadernos guardados en los últimos 5 días. En cuanto escribas o dibujes en un cuaderno, aparecerá aquí automáticamente para poder reactivarlo.
+          </div>
+        `;
+      } else {
+        body.innerHTML = recents.map((r, idx) => {
+          const isCurrent = r.roomCode === state.roomCode;
+          return `
+            <button type="button" onclick="reactivateRecentNotebook('${r.roomCode}')" class="recent-session-card" style="${isCurrent ? 'border-color:#4f46e5;background:#eef2ff;' : ''}">
+              <div style="display:flex;flex-direction:column;gap:3px;min-width:0;">
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span style="font-size:11px;font-weight:700;color:#d97706;">#${idx + 1}</span>
+                  <strong style="font-size:13px;color:#1e293b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeSimpleText(r.title)}</strong>
+                  ${isCurrent ? '<span style="font-size:10px;font-weight:700;color:#4f46e5;background:#fff;padding:1px 6px;border-radius:999px;border:1px solid #c7d2fe;">Actual</span>' : ''}
+                </div>
+                <span style="font-size:11px;color:#64748b;">
+                  Sala <strong class="room-code-mono" style="color:#4f46e5;">${r.roomCode}</strong> • ${r.pageCount || 1} pág. • ${formatRelativeTime(r.updatedAt)}
+                </span>
+              </div>
+              <span class="modal-btn-primary" style="flex-shrink:0;">
+                ${isCurrent ? 'Activo' : 'Reactivar'}
+              </span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      modal.classList.add('open');
+      if (window.lucide) window.lucide.createIcons();
+    };
+
+    window.closeRecentModal = function() {
+      document.getElementById('recentModal').classList.remove('open');
+    };
+
+    window.reactivateRecentNotebook = function(code) {
+      closeRecentModal();
+      if (code === state.roomCode) {
+        showToast('Ya estás en este cuaderno');
+        return;
+      }
+      if (hasAnyContent(state.pages)) {
+        saveRoomArchiveLocal(state.roomCode, state.notebookTitle, state.pages, state.sheetPattern, lastAppliedTimestamp || Date.now());
+      }
+      loadRoomByCodeInternal(code);
+    };
 
     function clearStoredSession() {
       try {
@@ -1649,9 +1659,7 @@
           expiresAt: Date.now() + FIVE_DAYS_MS
         };
         localStorage.setItem(ROOM_ARCHIVE_PREFIX + code, JSON.stringify(archive));
-        if (hasAnyContent(pages)) {
-          registerRecentNotebook(code, title);
-        }
+        registerRecentNotebook(code, title, pages.length);
       } catch (_) {}
     }
 
@@ -1681,7 +1689,7 @@
           expiresAt: Date.now() + SESSION_TTL_MS
         };
         sessionStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-        if (hasAnyContent(state.pages)) {
+        if (hasAnyContent(state.pages) || (state.notebookTitle && state.notebookTitle.trim() !== 'Cuaderno A4')) {
           saveRoomArchiveLocal(state.roomCode, state.notebookTitle, state.pages, state.sheetPattern, lastAppliedTimestamp || Date.now());
         }
       } catch (_) {}
@@ -1718,9 +1726,6 @@
       } catch (_) {}
     }
 
-    // =========================================================================
-    // RESPALDO DE ESTADO EN LA NUBE (NPOINT / KV + MQTT RETAINED) PARA CONTINUIDAD
-    // =========================================================================
     function syncTitleUI() {
       const input = document.getElementById('notebookTitleInput');
       if (input && input.value !== state.notebookTitle) {
@@ -1732,14 +1737,12 @@
     window.handleNotebookTitleChange = function(newTitle) {
       state.notebookTitle = newTitle;
       document.title = (newTitle.trim() || 'Cuaderno A4') + ' — Cuaderno Digital A4';
-      markDirtyForPdf();
       scheduleCloudSync();
     };
 
     function initRealtimeSync() {
       const urlParams = new URLSearchParams(window.location.search);
       const urlCode = (urlParams.get('code') || '').trim().toUpperCase();
-      let startedFreshFromRoot = false;
 
       if (urlCode.length >= 4) {
         state.roomCode = urlCode;
@@ -1758,14 +1761,13 @@
           clearStoredSession();
           state.roomCode = generateRoomCode();
           state.notebookTitle = 'Cuaderno A4';
-          startedFreshFromRoot = true;
         }
       }
 
       syncTitleUI();
       updateRoomCodeUI();
+      updateRecentBadgeCount();
       saveEphemeralSnapshot();
-      renderRecentNotebooksUI(startedFreshFromRoot);
 
       activePeers.clear();
       activePeers.set(CLIENT_ID, Date.now());
@@ -1929,7 +1931,7 @@
       }
       if (typeof BroadcastChannel === 'undefined') return;
       try {
-        localChannel = new BroadcastChannel('cuaderno-a4-v7-' + code);
+        localChannel = new BroadcastChannel('cuaderno-a4-v8-' + code);
         localChannel.onmessage = (event) => {
           if (event.data) handleIncomingRealtimeMessage(event.data);
         };
@@ -1948,8 +1950,8 @@
       }
 
       state.roomCode = cleanCode;
-      currentTopic = 'clasescit/cuaderno-a4/v7/live/' + cleanCode;
-      currentSnapshotTopic = 'clasescit/cuaderno-a4/v7/snapshot/' + cleanCode;
+      currentTopic = 'clasescit/cuaderno-a4/v8/live/' + cleanCode;
+      currentSnapshotTopic = 'clasescit/cuaderno-a4/v8/snapshot/' + cleanCode;
       updateRoomCodeUI();
       setupLocalBroadcastChannel(cleanCode);
 
@@ -2276,7 +2278,7 @@
     }
 
     // =========================================================================
-    // 3. HERRAMIENTAS Y BARRA CONTEXTUAL (7 COLORES LÁPIZ, 3 GROSORES BORRADOR, CURSIVA, TACHADO, COLORES MIXTOS)
+    // 3. HERRAMIENTAS Y BARRA CONTEXTUAL (7 COLORES LÁPIZ + TEXTO CON LOS MISMOS COLORES)
     // =========================================================================
     window.setTool = function(tool) {
       state.activeTool = tool;
@@ -2329,9 +2331,9 @@
         bar.innerHTML = `
           <div class="ctx-group">
             ${TEXT_COLORS.map(c => `
-              <button onmousedown="event.preventDefault()" onclick="setTextColor('${c.value}')" class="ctx-chip ${state.textColor === c.value ? 'active' : ''}">
-                <span class="ctx-swatch-dot" style="background-color:${c.value}"></span>
-                <span>${c.name}</span>
+              <button onmousedown="event.preventDefault()" onclick="setTextColor('${c.value}')"
+                class="ctx-pen-swatch ${state.textColor === c.value ? 'active' : ''}"
+                style="background-color:${c.value};" title="${c.name}">
               </button>
             `).join('')}
           </div>
@@ -2736,7 +2738,7 @@
     }
 
     // =========================================================================
-    // 5. CUADROS DE TEXTO E IMÁGENES (CANDADO DE POSICIÓN Y COLORES MIXTOS)
+    // 5. CUADROS DE TEXTO E IMÁGENES (CANDADO DE POSICIÓN Y LOS 7 COLORES + BLANCO)
     // =========================================================================
     function setupTextLayerEvents(pageId, textLayer) {
       let downX = 0;
@@ -2931,21 +2933,22 @@
         item.style.minHeight = (box.h * 100) + '%';
         item.style.zIndex = 25;
 
+        const colorDotsHtml = TEXT_COLORS.map(c =>
+          `<button type="button" data-action="set-color" data-color="${c.value}" style="width:16px;height:16px;border-radius:50%;background:${c.value};border:1px solid #fff;" title="${c.name}"></button>`
+        ).join('');
+
         const controls = document.createElement('div');
         controls.className = 'text-box-controls no-export';
         controls.innerHTML = `
           <button type="button" class="drag-handle" style="cursor:${isLocked ? 'not-allowed' : 'move'};opacity:${isLocked ? '0.55' : '1'};" title="${isLocked ? 'Posición bloqueada (puedes seguir editando texto)' : 'Arrastrar cuadro'}">
-            <i data-lucide="move" style="width:13px;height:13px;"></i> Mover
+            <i data-lucide="move" style="width:12px;height:12px;"></i>
           </button>
           <button type="button" data-action="toggle-lock" class="${isLocked ? 'lock-active' : ''}" title="${isLocked ? 'Desbloquear posición' : 'Fijar posición con candado'}">
-            <i data-lucide="${isLocked ? 'lock' : 'unlock'}" style="width:13px;height:13px;"></i>
+            <i data-lucide="${isLocked ? 'lock' : 'unlock'}" style="width:12px;height:12px;"></i>
           </button>
-          <button type="button" data-action="color-black" style="width:18px;height:18px;border-radius:50%;background:#0f172a;border:1px solid #fff;" title="Negro"></button>
-          <button type="button" data-action="color-blue" style="width:18px;height:18px;border-radius:50%;background:#2563eb;border:1px solid #fff;" title="Azul"></button>
-          <button type="button" data-action="color-red" style="width:18px;height:18px;border-radius:50%;background:#dc2626;border:1px solid #fff;" title="Rojo"></button>
-          <button type="button" data-action="color-white" style="width:18px;height:18px;border-radius:50%;background:#ffffff;border:1px solid #94a3b8;" title="Blanco"></button>
+          ${colorDotsHtml}
           <button type="button" data-action="delete" style="color:#fda4af;" title="Eliminar texto">
-            <i data-lucide="trash-2" style="width:13px;height:13px;"></i>
+            <i data-lucide="trash-2" style="width:12px;height:12px;"></i>
           </button>
         `;
 
@@ -3005,21 +3008,10 @@
             renderPageElements(pageId);
             scheduleCloudSync();
             showToast(box.locked ? 'Cuadro fijo en su posición (puedes seguir editando)' : 'Cuadro desbloqueado para mover');
-          } else if (action === 'color-black') {
-            state.textColor = '#0f172a';
-            applyColorToActiveTextBox('#0f172a');
-            renderContextualBar();
-          } else if (action === 'color-blue') {
-            state.textColor = '#1d4ed8';
-            applyColorToActiveTextBox('#1d4ed8');
-            renderContextualBar();
-          } else if (action === 'color-red') {
-            state.textColor = '#dc2626';
-            applyColorToActiveTextBox('#dc2626');
-            renderContextualBar();
-          } else if (action === 'color-white') {
-            state.textColor = '#ffffff';
-            applyColorToActiveTextBox('#ffffff');
+          } else if (action === 'set-color' && btn.dataset.color) {
+            const chosen = btn.dataset.color;
+            state.textColor = chosen;
+            applyColorToActiveTextBox(chosen);
             renderContextualBar();
           } else if (action === 'delete') {
             page.textBoxes = page.textBoxes.filter(b => b.id !== box.id);
@@ -3327,7 +3319,6 @@
       const page = state.pages.find(p => p.id === pageId);
       if (!page || !Array.isArray(page.strokes) || page.strokes.length === 0) return;
 
-      // Radio proporcional al grosor elegido del borrador (1.5 -> fino, 2.5 -> medio, 4.5 -> grueso)
       const threshold = (state.eraserWidth * 8.5) / 794;
       const initialLen = page.strokes.length;
 
@@ -3689,7 +3680,6 @@
       document.getElementById('syncModal').classList.add('open');
       document.getElementById('joinCodeInput').value = '';
       updatePeerCountUI();
-      renderRecentNotebooksUI(false);
     };
 
     window.closeSyncModal = function() {
@@ -3752,7 +3742,7 @@
       syncTitleUI();
       renderAllPages();
       connectToRoom(code);
-      showToast('Conectado a la sala ' + code);
+      showToast('Cuaderno reactivado: ' + (state.notebookTitle || code));
     }
 
     window.joinRoomByCode = function() {
@@ -3762,13 +3752,17 @@
         showToast('Ingresa un código válido de 6 caracteres', 'error');
         return;
       }
-      hideRecentBar();
       closeSyncModal();
       loadRoomByCodeInternal(code);
     };
 
     window.createNewFreshRoom = function() {
-      if (hasAnyContent(state.pages)) {
+      if (hasUnsavedPdfChanges) {
+        const confirmLeave = window.confirm('Tienes cambios en el cuaderno actual que aún no has descargado en PDF. ¿Deseas abrir un cuaderno nuevo de todos modos? (Podrás recuperarlo en "Recientes" durante 5 días).');
+        if (!confirmLeave) return;
+      }
+
+      if (hasAnyContent(state.pages) || (state.notebookTitle && state.notebookTitle.trim() !== 'Cuaderno A4')) {
         saveRoomArchiveLocal(state.roomCode, state.notebookTitle, state.pages, state.sheetPattern, lastAppliedTimestamp || Date.now());
       }
       clearStoredSession();
@@ -3793,7 +3787,7 @@
       renderAllPages();
       connectToRoom(newCode);
       closeSyncModal();
-      renderRecentNotebooksUI(true);
+      updateRecentBadgeCount();
       showToast('Nueva sesión limpia iniciada: ' + newCode);
     };
 
